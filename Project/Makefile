@@ -11,7 +11,7 @@ KERNEL_PORT_DIR := $(KERNEL_DIR)/portable/GCC/ARM_CM3
 # Where to store all the generated files (objects, elf and map)
 OUTPUT_DIR := ./Output
 
-DEMO_NAME := demo
+DEMO_NAME := Project
 ELF := $(OUTPUT_DIR)/$(DEMO_NAME).elf
 MAP := $(OUTPUT_DIR)/$(DEMO_NAME).map
 
