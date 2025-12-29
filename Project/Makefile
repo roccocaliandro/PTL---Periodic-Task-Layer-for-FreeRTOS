@@ -1,11 +1,14 @@
 # The directory that contains FreeRTOS source code
-FREERTOS_ROOT := ../FreeRTOS/FreeRTOS
+FREERTOS_ROOT := ../FreeRTOS
 
-# Demo code
-DEMO_PROJECT := .
+# The project source code folder
+PROJECT_FOLDER := .
+UTILS_FOLDER := ./Utils
+PTL_FOLDER := ./PTL
+TESTS_FOLDER := ./Tests
 
 # FreeRTOS kernel
-KERNEL_DIR := $(FREERTOS_ROOT)/Source
+KERNEL_DIR := $(FREERTOS_ROOT)
 KERNEL_PORT_DIR := $(KERNEL_DIR)/portable/GCC/ARM_CM3
 
 # Where to store all the generated files (objects, elf and map)
@@ -29,10 +32,14 @@ CPU := cortex-m3
 QEMU_FLAGS_DBG = -s -S 
 
 INCLUDE_DIRS = -I$(KERNEL_DIR)/include -I$(KERNEL_PORT_DIR)
-INCLUDE_DIRS += -I$(DEMO_PROJECT)
+INCLUDE_DIRS += -I$(PROJECT_FOLDER)
+INCLUDE_DIRS += -I$(UTILS_FOLDER)
+#INCLUDE_DIRS += -I$(PTL_FOLDER)/include
 
 VPATH += $(KERNEL_DIR) $(KERNEL_PORT_DIR) $(KERNEL_DIR)/portable/MemMang
-VPATH += $(DEMO_PROJECT)
+VPATH += $(PROJECT_FOLDER)
+VPATH += $(UTILS_FOLDER)
+#VPATH += $(PTL_FOLDER)/Source
 
 # Include paths. See INCLUDE_DIRS
 CFLAGS = $(INCLUDE_DIRS)
@@ -91,12 +98,13 @@ LDFLAGS += -mcpu=$(CPU) -mthumb
 # Kernel files
 SOURCE_FILES += $(KERNEL_DIR)/list.c
 SOURCE_FILES += $(KERNEL_DIR)/tasks.c
+SOURCE_FILES += $(KERNEL_DIR)/queue.c
 SOURCE_FILES += $(KERNEL_DIR)/portable/MemMang/heap_4.c
 SOURCE_FILES += $(KERNEL_DIR)/portable/GCC/ARM_CM3/port.c
 
-# Demo files
-SOURCE_FILES += $(DEMO_PROJECT)/main.c
-SOURCE_FILES += $(DEMO_PROJECT)/uart.c
+# Project files
+SOURCE_FILES += $(PROJECT_FOLDER)/main.c
+SOURCE_FILES += $(UTILS_FOLDER)/uart.c
 
 # Start-up code
 SOURCE_FILES += ./startup.c

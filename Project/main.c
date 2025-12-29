@@ -104,5 +104,5 @@ void vTaskFunction2(void *pvParameters) {
 		//vTaskDelay( 100 / portTICK_PERIOD_MS );
 	}
 
-
 }
+
