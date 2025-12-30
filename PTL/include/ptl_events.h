@@ -1,7 +1,6 @@
 /*
  * PTL Trace Events
  * Definition of trace event types.
- * Separated to allow inclusion in FreeRTOSConfig.h
  */
 
 #ifndef PTL_EVENTS_H
