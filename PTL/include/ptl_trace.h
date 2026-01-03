@@ -1,4 +1,4 @@
-/*
+/**
  * PTL Trace System Header
  */
 
@@ -19,11 +19,7 @@ typedef struct {
 /* Trace Buffer Size (Adjust as needed for memory constraints) */
 #define PTL_TRACE_BUFFER_SIZE (128)
 
-/*
- * API Function Declarations
- */
-
-/*
+/**
  * Log a trace event to the circular buffer.
  * Safe to call from Kernel Hooks / ISRs.
  *
@@ -32,10 +28,8 @@ typedef struct {
  */
 void PTL_LogEvent(const char *pcTaskName, ePTLEventType eEvent);
 
-/*
+/**
  * Print the recorded trace to stdout.
- * NOT safe to call from ISR or critical sections (uses printf).
- * Intended for offline analysis or when scheduler is stopped.
  */
 void PTL_PrintTrace(void);
 
