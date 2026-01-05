@@ -1,6 +1,6 @@
 /**
  * @file    ptl_trace.h
- * @brief   PTL Trace System Header (Member 3 completes implementation)
+ * @brief   PTL Trace System Header
  */
 
 #ifndef PTL_TRACE_H

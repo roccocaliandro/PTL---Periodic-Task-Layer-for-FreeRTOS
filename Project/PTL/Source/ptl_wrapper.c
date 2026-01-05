@@ -1,9 +1,3 @@
-/**
- * @file    ptl_wrapper.c
- * @brief   PTL Task Wrapper and Initialization
- * @author  Member 2 (Group 38)
- */
-
 #include "ptl.h"
 #include "ptl_trace.h"
 #include "ptl_events.h"
@@ -11,83 +5,111 @@
 #include <string.h>
 
 /*============================================================================
- * PRIVATE VARIABLES
+ * PRIVATE DATA
  *===========================================================================*/
 static PTL_TaskObj_t xTaskPool[PTL_MAX_TASKS];
 static UBaseType_t uxRegisteredTaskCount = 0;
 static BaseType_t xIsInitialized = pdFALSE;
 
+/* Global config (stored at init) */
+static PTL_OverrunPolicy_t eGlobalPolicy = PTL_POLICY_SKIP;
+static volatile BaseType_t xTracingEnabled = pdFALSE;
+static UBaseType_t uxMaxTasksAllowed = 0;
+
 /*============================================================================
- * EXTERNAL (Member 1:  Scheduler)
+ * EXTERNAL 
  *===========================================================================*/
 extern BaseType_t PTL_Scheduler_Start(void);
 
 /*============================================================================
- * HELPER:  Integer to String
+ * HELPER: Integer to String
  *===========================================================================*/
 static void prvUint32ToString(uint32_t num, char* buf)
 {
     char temp[12];
     int i = 0;
     
-    if(num == 0) {
+    if (num == 0) {
         buf[0] = '0';
         buf[1] = '\0';
         return;
     }
     
-    while(num > 0) {
+    while (num > 0) {
         temp[i++] = '0' + (num % 10);
         num /= 10;
     }
     
     int j = 0;
-    while(i > 0) {
+    while (i > 0) {
         buf[j++] = temp[--i];
     }
     buf[j] = '\0';
 }
 
 /*============================================================================
- * TASK 2. 2:  GENERIC TASK WRAPPER
+ * GENERIC TASK WRAPPER
  *===========================================================================*/
 static void prvPTL_GenericWrapper(void* pvParameters)
 {
     PTL_TaskObj_t* pxTask = (PTL_TaskObj_t*)pvParameters;
+    TickType_t xEffectiveDeadline;
     
     configASSERT(pxTask != NULL);
     configASSERT(pxTask->xConfig.pvEntryFunction != NULL);
     
-    for(;;)
+    /* Effective deadline: if D=0, use T */
+    xEffectiveDeadline = (pxTask->xConfig.xDeadline > 0) ? 
+                          pxTask->xConfig.xDeadline : 
+                          pxTask->xConfig.xPeriod;
+    
+    for (;;)
     {
-        /* PHASE 1: Wait for release signal from dispatcher */
+        /*--------------------------------------------------------------------
+         * STEP 1: WAIT for notification from Member 1's scheduler
+         *-------------------------------------------------------------------*/
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         
-        /* PHASE 2: Job start */
+        /*--------------------------------------------------------------------
+         * STEP 2: Mark ACTIVE, log start
+         *-------------------------------------------------------------------*/
         pxTask->xIsActive = pdTRUE;
         TickType_t xJobStartTime = xTaskGetTickCount();
         
-        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_START, xJobStartTime);
+        if (xTracingEnabled)
+        {
+            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_START, xJobStartTime);
+        }
         
-        /* PHASE 3: Execute user code */
+        /*--------------------------------------------------------------------
+         * STEP 3: EXECUTE user job body
+         *-------------------------------------------------------------------*/
         pxTask->xConfig.pvEntryFunction(pxTask->xConfig.pvParameters);
         
-        /* PHASE 4: Job end + deadline check */
+        /*--------------------------------------------------------------------
+         * STEP 4: Record finish, log end
+         *-------------------------------------------------------------------*/
         TickType_t xJobEndTime = xTaskGetTickCount();
-        pxTask->xIsActive = pdFALSE;
         
-        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_END, xJobEndTime);
+        if (xTracingEnabled)
+        {
+            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_END, xJobEndTime);
+        }
         
-        /* Deadline check:  Did we finish within D of release? */
-        TickType_t xAbsoluteDeadline = pxTask->xCurrentReleaseTime + 
-                                       pxTask->xConfig.xDeadline;
+        /*--------------------------------------------------------------------
+         * STEP 5: CHECK DEADLINE (F_k > R_k + D)
+         *-------------------------------------------------------------------*/
+        TickType_t xAbsoluteDeadline = pxTask->xCurrentReleaseTime + xEffectiveDeadline;
         
-        if(xJobEndTime > xAbsoluteDeadline)
+        if (xJobEndTime > xAbsoluteDeadline)
         {
             pxTask->xDeadlineMissed = pdTRUE;
             pxTask->ulDeadlineMisses++;
             
-            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xJobEndTime);
+            if (xTracingEnabled)
+            {
+                PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xJobEndTime);
+            }
             
             UART_printf("[PTL] DEADLINE MISS: ");
             UART_printf(pxTask->xConfig.pcName);
@@ -98,47 +120,71 @@ static void prvPTL_GenericWrapper(void* pvParameters)
             pxTask->xDeadlineMissed = pdFALSE;
         }
         
+        /*--------------------------------------------------------------------
+         * STEP 6: Mark COMPLETE
+         *-------------------------------------------------------------------*/
+        pxTask->xIsActive = pdFALSE;
         pxTask->ulJobsCompleted++;
     }
 }
 
 /*============================================================================
- * TASK 2.3: PTL INITIALIZATION
+ * PTL_Init
  *===========================================================================*/
-BaseType_t PTL_Init(const PTL_TaskConfig_t* pxTaskConfigs, UBaseType_t uxTaskCount)
+BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
+                    const PTL_TaskConfig_t* pxTaskConfigs, 
+                    UBaseType_t uxTaskCount)
 {
     char numBuf[12];
     
     /* Input validation */
-    if(pxTaskConfigs == NULL || uxTaskCount == 0 || uxTaskCount > PTL_MAX_TASKS)
+    if (pxGlobalConfig == NULL || pxTaskConfigs == NULL)
     {
-        UART_printf("[PTL] Error: Invalid parameters\n");
+        UART_printf("[PTL] Error: NULL config\n");
         return pdFAIL;
     }
     
-    if(xIsInitialized == pdTRUE)
+    if (uxTaskCount == 0 || uxTaskCount > PTL_MAX_TASKS)
+    {
+        UART_printf("[PTL] Error: Invalid task count\n");
+        return pdFAIL;
+    }
+    
+    if (uxTaskCount > pxGlobalConfig->uxMaxTasks)
+    {
+        UART_printf("[PTL] Error: Exceeds max_tasks\n");
+        return pdFAIL;
+    }
+    
+    if (xIsInitialized == pdTRUE)
     {
         UART_printf("[PTL] Error: Already initialized\n");
         return pdFAIL;
     }
     
-    /* Initialize trace system */
-    PTL_TraceInit();
+    /* Store global config */
+    eGlobalPolicy = pxGlobalConfig->eOverrunPolicy;
+    xTracingEnabled = pxGlobalConfig->xTracingEnabled;
+    uxMaxTasksAllowed = pxGlobalConfig->uxMaxTasks;
     
-    TickType_t xInitTime = xTaskGetTickCount();
+    /* Initialize trace system if enabled */
+    if (xTracingEnabled)
+    {
+        PTL_TraceInit();
+    }
     
     UART_printf("[PTL] Initializing ");
     prvUint32ToString(uxTaskCount, numBuf);
     UART_printf(numBuf);
-    UART_printf(" tasks.. .\n");
+    UART_printf(" tasks...\n");
     
     /* Create wrapper tasks */
-    for(UBaseType_t i = 0; i < uxTaskCount; i++)
+    for (UBaseType_t i = 0; i < uxTaskCount; i++)
     {
         PTL_TaskObj_t* pxTask = &xTaskPool[i];
         const PTL_TaskConfig_t* pxConfig = &pxTaskConfigs[i];
         
-        if(pxConfig->pvEntryFunction == NULL)
+        if (pxConfig->pvEntryFunction == NULL)
         {
             UART_printf("[PTL] Error: NULL entry function\n");
             return pdFAIL;
@@ -147,15 +193,21 @@ BaseType_t PTL_Init(const PTL_TaskConfig_t* pxTaskConfigs, UBaseType_t uxTaskCou
         /* Copy configuration */
         memcpy(&pxTask->xConfig, pxConfig, sizeof(PTL_TaskConfig_t));
         
+        /* If deadline=0, use period */
+        if (pxTask->xConfig.xDeadline == 0)
+        {
+            pxTask->xConfig.xDeadline = pxTask->xConfig.xPeriod;
+        }
+        
         /* Initialize runtime state */
-        pxTask->xNextReleaseTime    = xInitTime + pxConfig->xPeriod;
+        pxTask->xTaskHandle         = NULL;
+        pxTask->xNextReleaseTime    = 0;  /* Member 1 will set at t_0 */
         pxTask->xCurrentReleaseTime = 0;
         pxTask->xIsActive           = pdFALSE;
         pxTask->xDeadlineMissed     = pdFALSE;
         pxTask->ulJobsCompleted     = 0;
         pxTask->ulDeadlineMisses    = 0;
-        pxTask->ulOverrunSkips      = 0;
-        pxTask->xTaskHandle         = NULL;
+        pxTask->ulOverrunCount      = 0;
         
         /* Create FreeRTOS task */
         BaseType_t xResult = xTaskCreate(
@@ -167,13 +219,13 @@ BaseType_t PTL_Init(const PTL_TaskConfig_t* pxTaskConfigs, UBaseType_t uxTaskCou
             &pxTask->xTaskHandle
         );
         
-        if(xResult != pdPASS)
+        if (xResult != pdPASS)
         {
             UART_printf("[PTL] Error: Task creation failed\n");
             return pdFAIL;
         }
         
-        UART_printf("[PTL] Created:  ");
+        UART_printf("[PTL] Created: ");
         UART_printf(pxConfig->pcName);
         UART_printf("\n");
     }
@@ -190,38 +242,47 @@ BaseType_t PTL_Init(const PTL_TaskConfig_t* pxTaskConfigs, UBaseType_t uxTaskCou
  *===========================================================================*/
 BaseType_t PTL_Start(void)
 {
-    if(xIsInitialized != pdTRUE)
+    if (xIsInitialized != pdTRUE)
     {
         UART_printf("[PTL] Error: Not initialized\n");
         return pdFAIL;
     }
     
-    UART_printf("[PTL] Starting dispatcher.. .\n");
+    UART_printf("[PTL] Starting dispatcher...\n");
     return PTL_Scheduler_Start();
 }
 
 /*============================================================================
- * PTL_GetTaskStats
+ * UTILITY FUNCTIONS
  *===========================================================================*/
-void PTL_GetTaskStats(UBaseType_t uxTaskIndex, uint32_t* pulJobs, 
-                      uint32_t* pulMisses, uint32_t* pulSkips)
+BaseType_t PTL_IsTracingEnabled(void)
 {
-    if(uxTaskIndex >= uxRegisteredTaskCount) return;
+    return xTracingEnabled;
+}
+
+PTL_OverrunPolicy_t PTL_GetPolicy(void)
+{
+    return eGlobalPolicy;
+}
+
+void PTL_GetTaskStats(UBaseType_t uxTaskIndex, uint32_t* pulJobs, 
+                      uint32_t* pulMisses, uint32_t* pulOverruns)
+{
+    if (uxTaskIndex >= uxRegisteredTaskCount)
+        return;
     
     PTL_TaskObj_t* pxTask = &xTaskPool[uxTaskIndex];
     
     taskENTER_CRITICAL();
-    if(pulJobs)   *pulJobs   = pxTask->ulJobsCompleted;
-    if(pulMisses) *pulMisses = pxTask->ulDeadlineMisses;
-    if(pulSkips)  *pulSkips  = pxTask->ulOverrunSkips;
+    if (pulJobs)     *pulJobs     = pxTask->ulJobsCompleted;
+    if (pulMisses)   *pulMisses   = pxTask->ulDeadlineMisses;
+    if (pulOverruns) *pulOverruns = pxTask->ulOverrunCount;
     taskEXIT_CRITICAL();
 }
 
-/*============================================================================
- * PTL_GetTaskList
- *===========================================================================*/
 PTL_TaskObj_t* PTL_GetTaskList(UBaseType_t* puxCount)
 {
-    if(puxCount != NULL) *puxCount = uxRegisteredTaskCount;
+    if (puxCount != NULL)
+        *puxCount = uxRegisteredTaskCount;
     return xTaskPool;
 }

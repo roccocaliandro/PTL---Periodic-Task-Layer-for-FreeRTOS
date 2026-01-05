@@ -9,7 +9,7 @@ extern "C" {
 #endif
 
 // CONSTANTS
-// #define PTL_MAX_TASKS           8 (not really useful)
+#define PTL_MAX_TASKS           8
 #define PTL_TASK_NAME_MAX_LEN   configMAX_TASK_NAME_LEN
 
 // overrun policy (global)
@@ -26,16 +26,6 @@ typedef struct {
     BaseType_t              xTracingEnabled;    /* pdTRUE to enable tracing */
     UBaseType_t             uxMaxTasks;         /* Maximum number of tasks */
 } PTL_GlobalConfig_t;
-
-/* 
-typedef struct {
-    PTL_OverrunPolicy_t     ePolicy;           
-    BaseType_t              xTraceEnabled;     
-    UBaseType_t             uxMaxTasks;        
-    const PTL_TaskConfig_t* pxTasks;          
-    UBaseType_t             uxNumTasks;         
-} PTL_SchedulerConfig_t;
- */
 
 // user driven configuration (per task)
 typedef struct {
@@ -64,8 +54,9 @@ typedef struct {
 
 // API (public)
 
-// BaseType_t PTL_Init(const PTL_TaskConfig_t* pxTaskConfigs, UBaseType_t uxTaskCount);
-// BaseType_t PTL_Init(const PTL_SchedulerConfig_t* pxConfig);
+BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
+                    const PTL_TaskConfig_t* pxTaskConfigs, 
+                    UBaseType_t uxTaskCount);
 BaseType_t PTL_Start(void);
 void PTL_GetTaskStats(UBaseType_t uxTaskIndex, uint32_t* pulJobs, 
                       uint32_t* pulMisses, uint32_t* pulOverruns);
