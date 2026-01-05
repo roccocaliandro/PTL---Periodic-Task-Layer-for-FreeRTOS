@@ -26,13 +26,40 @@ static volatile uint32_t ulWriteIndex = 0;
  */
 static BaseType_t xBufferWrapped = pdFALSE;
 
-void PTL_TraceInit(void) { }
+/**
+ * @brief Initialize the circular trace buffer and internal index.
+ * Resets write index and wrap-around flag to get clean start of trace.
+ */
+void PTL_TraceInit(void)
+{
+    ulWriteIndex = 0;
+    xBufferWrapped = pdFALSE;
+}
 
+/**
+ * @brief Logs an event into the circular trace buffer.
+ *
+ * Stores the task name, event type, and timestamp in the buffer at the current
+ * write index. Increments the index effectively in a circular manner.
+ * Safe for use in Kernel Hooks and ISRs.
+ *
+ * @param pcTaskName Pointer to the task name string.
+ * @param eType      Function or system event type.
+ * @param xTime      Current tick count.
+ */
 void PTL_LogEvent(const char* pcTaskName, PTL_EventType_t eType, TickType_t xTime)
 {
-    (void)pcTaskName;
-    (void)eType;
-    (void)xTime;
+    /* Record event data directly into the pre-allocated buffer */
+    xTraceBuffer[ulWriteIndex].pcTaskName = pcTaskName;
+    xTraceBuffer[ulWriteIndex].eEvent = eType;
+    xTraceBuffer[ulWriteIndex].xTimestamp = xTime;
+
+    ulWriteIndex++;
+    if (ulWriteIndex >= PTL_TRACE_BUFFER_SIZE)
+    {
+        ulWriteIndex = 0;
+        xBufferWrapped = pdTRUE;
+    }
 }
 
 void PTL_PrintTrace(void) { }
