@@ -7,21 +7,38 @@
 #define PTL_TRACE_H
 
 #include "FreeRTOS.h"
+#include "ptl_events.h"
+#include "task.h"
 
-typedef enum {
-    PTL_EVENT_RELEASE,
-    PTL_EVENT_START,
-    PTL_EVENT_END,
-    PTL_EVENT_DEADLINE_MISS,
-    PTL_EVENT_OVERRUN_SKIP,
-    PTL_EVENT_OVERRUN_KILL,
-    PTL_EVENT_OVERRUN_CATCHUP,
-    PTL_EVENT_CONTEXT_IN,
-    PTL_EVENT_CONTEXT_OUT
-} PTL_EventType_t;
+/* Trace Record Structure */
+typedef struct {
+  const char *pcTaskName; /* Pointer to task name (fastest access) */
+  PTL_EventType_t eEvent;   /* Event type */
+  TickType_t xTimestamp;  /* Timestamp in ticks */
+} PTL_TraceRecord_t;
 
+/* Trace Buffer Size */
+#define PTL_TRACE_BUFFER_SIZE (128)
+
+/**
+ * Initialize the circular trace buffer and internal index.
+ * Must be called before the scheduler starts.
+ */
 void PTL_TraceInit(void);
-void PTL_LogEvent(const char* pcTaskName, PTL_EventType_t eType, TickType_t xTime);
+
+/**
+ * Log a trace event to the circular buffer.
+ * Safe to call from Kernel Hooks / ISRs.
+ *
+ * @param pcTaskName: Name of the task involved (or NULL for system events/Idle)
+ * @param eEvent: The type of event being recorded
+ */
+void PTL_LogEvent(const char *pcTaskName, PTL_EventType_t eType,
+                  TickType_t xTime);
+
+/**
+ * Print the recorded trace to stdout.
+ */
 void PTL_PrintTrace(void);
 
 #endif /* PTL_TRACE_H */
