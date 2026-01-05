@@ -6,6 +6,7 @@
 
 #include "ptl.h"
 #include "ptl_trace.h"
+#include "ptl_events.h"
 #include "uart.h"
 #include <string.h>
 
