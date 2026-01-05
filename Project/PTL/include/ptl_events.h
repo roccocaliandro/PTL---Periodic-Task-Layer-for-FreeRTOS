@@ -9,11 +9,13 @@
 /* Trace Event Types */
 typedef enum
 {
-    PTL_EVT_SWITCH_IN = 0,
-    PTL_EVT_SWITCH_OUT,
-    PTL_EVT_DEADLINE_MISS,
-    PTL_EVT_IDLE_START,
-    PTL_EVT_IDLE_END
-} ePTLEventType;
+    PTL_EVENT_SWITCH_IN = 0,
+    PTL_EVENT_START,
+    PTL_EVENT_END,
+    PTL_EVENT_SWITCH_OUT,
+    PTL_EVENT_DEADLINE_MISS,
+    PTL_EVENT_IDLE_START,
+    PTL_EVENT_IDLE_END
+} PTL_EventType_t;
 
 #endif /* PTL_EVENTS_H */
