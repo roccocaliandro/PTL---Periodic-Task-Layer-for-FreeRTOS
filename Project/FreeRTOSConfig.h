@@ -39,7 +39,7 @@
 * See http://www.freertos.org/a00110.html
 *----------------------------------------------------------*/
 
-#define configUSE_TRACE_FACILITY                 0
+#define configUSE_TRACE_FACILITY                 1
 #define configGENERATE_RUN_TIME_STATS            0
 
 #define configUSE_PREEMPTION                     1
@@ -50,7 +50,6 @@
 #define configMINIMAL_STACK_SIZE                 ( ( unsigned short ) 80 )
 #define configTOTAL_HEAP_SIZE                    ( ( size_t ) ( 60 * 1024 ) )
 #define configMAX_TASK_NAME_LEN                  ( 12 )
-#define configUSE_TRACE_FACILITY                 0
 #define configUSE_16_BIT_TICKS                   0
 #define configIDLE_SHOULD_YIELD                  0
 #define configUSE_CO_ROUTINES                    0
@@ -130,5 +129,22 @@
 #define bktSECONDARY_PRIORITY    ( configMAX_PRIORITIES - 4 )
 
 #define configENABLE_BACKWARD_COMPATIBILITY 0
+
+/*-----------------------------------------------------------
+ * PTL Trace Hooks
+ * Integrated by Member 3
+ *----------------------------------------------------------*/
+#if ( configUSE_TRACE_FACILITY == 1 )
+    /* Include events definition to get PTL_EventType_t avoiding circular dependency */
+    #include "ptl_events.h" 
+    
+    /* Forward declaration of PTL_LogEvent using correct FreeRTOS types */
+    extern void PTL_LogEvent( const char *pcTaskName, PTL_EventType_t eType, TickType_t xTime );
+    
+    /* Define trace hooks */
+    #define traceTASK_SWITCHED_IN()  PTL_LogEvent( pcTaskGetName( NULL ), PTL_EVENT_SWITCH_IN, xTaskGetTickCount() )
+    
+    #define traceTASK_SWITCHED_OUT() PTL_LogEvent( pcTaskGetName( NULL ), PTL_EVENT_SWITCH_OUT, xTaskGetTickCount() )
+#endif
 
 #endif /* FREERTOS_CONFIG_H */
