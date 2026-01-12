@@ -1,0 +1,41 @@
+/**
+ * @file    ptl_scheduler.c
+ * @brief   PTL Supervisor & Dispatcher Implementation
+ * @author  Member 1 (Bartolini Riccardo) (Group 38)
+ */
+
+#include "ptl.h"
+#include "ptl_trace.h"
+#include "ptl_events.h"
+#include "uart.h"
+
+/* * The Supervisor runs at the absolute highest priority to ensure 
+ * strict timing enforcement over all other tasks.
+ */
+#define PTL_SUPERVISOR_PRIORITY   ( configMAX_PRIORITIES - 1 )
+
+/* Stack size for the supervisor */
+#define PTL_SUPERVISOR_STACK      ( configMINIMAL_STACK_SIZE * 2 )
+
+/* Required for KILL policy regeneration */
+extern void prvPTL_GenericWrapper(void* pvParameters); 
+
+
+static void prvPTL_SupervisorTask(void* pvParameters);
+static void prvApplyPolicy_Kill(PTL_TaskObj_t* pxTask);
+
+/* Placeholder*/
+static void prvPTL_SupervisorTask(void* pvParameters)
+{
+    (void) pvParameters;
+    for(;;)
+    {
+        
+        vTaskDelay(100); 
+    }
+}
+
+static void prvApplyPolicy_Kill(PTL_TaskObj_t* pxTask)
+{
+    (void) pxTask;
+}
