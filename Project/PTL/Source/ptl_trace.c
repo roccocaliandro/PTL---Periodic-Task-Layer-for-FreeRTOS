@@ -29,6 +29,17 @@ static BaseType_t xBufferWrapped = pdFALSE;
 /* CPU Load Counters */
 static volatile uint32_t ulIdleCycleCount = 0;
 
+/* Lookup table: enum convertion to a string */
+static const char* pcEventNames[] = {
+    "SWITCH_IN",
+    "JOB_START",
+    "JOB_END",
+    "SWITCH_OUT",
+    "DEADLINE_MISS",
+    "IDLE_START",
+    "IDLE_END"
+};
+
 /**
  * @brief Initialize the circular trace buffer and internal index.
  * Resets write index and wrap-around flag to get clean start of trace.
@@ -122,10 +133,15 @@ void PTL_PrintTrace(void)
 
         /* Safety check for NULL names */
         const char* safeName = (pxRec->pcTaskName) ? pxRec->pcTaskName : "SYSTEM";
-
-        snprintf( pcBuffer, sizeof(pcBuffer), "%u\t\t%d\t\t%s\n", 
+        
+        /* Safety check for Event ID (to prevent crash if the enum is out of range) */
+        const char* eventString = "UNKNOWN";
+        if( pxRec->eEvent >= 0 && pxRec->eEvent < PTL_EVENT_COUNT ) {
+            eventString = pcEventNames[ pxRec->eEvent ];
+        }
+        snprintf( pcBuffer, sizeof(pcBuffer), "%u\t\t%s\t\t%s\n", 
                 (unsigned int)pxRec->xTimestamp, 
-                (int)pxRec->eEvent, 
+                eventString,
                 safeName );
         
         UART_printf(pcBuffer);
