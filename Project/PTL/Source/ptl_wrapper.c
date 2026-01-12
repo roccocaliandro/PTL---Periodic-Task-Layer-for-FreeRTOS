@@ -50,7 +50,7 @@ static void prvUint32ToString(uint32_t num, char* buf)
 /*============================================================================
  * GENERIC TASK WRAPPER
  *===========================================================================*/
-static void prvPTL_GenericWrapper(void* pvParameters)
+void prvPTL_GenericWrapper(void* pvParameters)
 {
     PTL_TaskObj_t* pxTask = (PTL_TaskObj_t*)pvParameters;
     TickType_t xEffectiveDeadline;

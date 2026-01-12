@@ -63,6 +63,10 @@ void PTL_GetTaskStats(UBaseType_t uxTaskIndex, uint32_t* pulJobs,
 PTL_TaskObj_t* PTL_GetTaskList(UBaseType_t* puxCount);
 BaseType_t PTL_IsTracingEnabled(void);
 PTL_OverrunPolicy_t PTL_GetPolicy(void);
+
+void prvPTL_GenericWrapper(void* pvParameters);
+BaseType_t PTL_Scheduler_Start(void);
+
 #ifdef __cplusplus
 }
 #endif
