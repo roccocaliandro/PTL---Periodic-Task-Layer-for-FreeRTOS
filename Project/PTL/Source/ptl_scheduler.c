@@ -24,6 +24,35 @@ extern void prvPTL_GenericWrapper(void* pvParameters);
 static void prvPTL_SupervisorTask(void* pvParameters);
 static void prvApplyPolicy_Kill(PTL_TaskObj_t* pxTask);
 
+
+/**
+ * Starts the High-Priority Supervisor Task.
+ * Called by PTL_Start() in ptl_wrapper.c
+ */
+BaseType_t PTL_Scheduler_Start(void)
+{
+    BaseType_t xReturn;
+
+    UART_printf("[SCHEDULER] Creating Supervisor Task...\n");
+
+    xReturn = xTaskCreate(
+        prvPTL_SupervisorTask,      
+        "PTL_Sup",                  
+        PTL_SUPERVISOR_STACK,       
+        NULL,                       
+        PTL_SUPERVISOR_PRIORITY,    
+        NULL                        
+    );
+
+    if (xReturn == pdPASS)
+    {
+        /* Start the FreeRTOS Scheduler (blocking call) */
+        vTaskStartScheduler();
+    }
+
+    return xReturn;
+}
+
 /* Placeholder*/
 static void prvPTL_SupervisorTask(void* pvParameters)
 {
