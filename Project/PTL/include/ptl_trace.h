@@ -18,7 +18,7 @@ typedef struct {
 } PTL_TraceRecord_t;
 
 /* Trace Buffer Size */
-#define PTL_TRACE_BUFFER_SIZE (128)
+#define PTL_TRACE_BUFFER_SIZE (1024)
 
 /**
  * Initialize the circular trace buffer and internal index.
@@ -40,5 +40,10 @@ void PTL_LogEvent(const char *pcTaskName, PTL_EventType_t eType,
  * Print the recorded trace to stdout.
  */
 void PTL_PrintTrace(void);
+
+/**
+ * Idle Hook to count idle cycles for CPU load analysis.
+ */
+void vApplicationIdleHook( void );
 
 #endif /* PTL_TRACE_H */

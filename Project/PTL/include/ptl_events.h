@@ -15,7 +15,9 @@ typedef enum
     PTL_EVENT_SWITCH_OUT,
     PTL_EVENT_DEADLINE_MISS,
     PTL_EVENT_IDLE_START,
-    PTL_EVENT_IDLE_END
+    PTL_EVENT_IDLE_END,
+    
+    PTL_EVENT_COUNT  /* Total number of event types, it has to be the last one */
 } PTL_EventType_t;
 
 #endif /* PTL_EVENTS_H */
