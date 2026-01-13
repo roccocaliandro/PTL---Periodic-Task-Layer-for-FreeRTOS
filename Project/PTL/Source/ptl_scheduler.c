@@ -69,11 +69,37 @@ static void prvPTL_SupervisorTask(void* pvParameters)
     char pcDebugBuf[64];
 
     UART_printf(pcDebugBuf);
-    
+
     for(;;)
-    {
-        
-        vTaskDelay(100); 
+    {  
+       vTaskDelayUntil(&xLastWakeTime, xFrequency);
+       xNow = xTaskGetTickCount();
+
+       
+         /* Check all registered periodic tasks */
+        for (UBaseType_t i = 0; i < uxTaskCount; i++)
+        {
+            PTL_TaskObj_t* pxTask = &pxTaskList[i];
+
+            /* Check if it's time to release this task */
+            if (xNow >= pxTask->xNextReleaseTime)
+            {
+                if (pxTask->xIsActive == pdTRUE)
+                {
+                     UART_printf(" >> OVERRUN DETECTED \n");
+                } else
+                {
+                    /* Update current release timestamp for deadline checking */
+                    pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+                    
+                    /* Schedule next release */
+                    pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+
+                    /* Wake up the task */
+                    xTaskNotifyGive(pxTask->xTaskHandle);
+                }
+            }
+        }
     }
 }
 
