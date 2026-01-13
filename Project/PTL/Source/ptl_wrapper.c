@@ -93,8 +93,9 @@ void prvPTL_GenericWrapper(void* pvParameters)
         
         if (xTracingEnabled)
         {
-            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_END, xJobEndTime);
+            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_COMPLETE, xJobEndTime);
         }
+
         
         /*--------------------------------------------------------------------
          * STEP 5: CHECK DEADLINE (F_k > R_k + D)
