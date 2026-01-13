@@ -86,7 +86,42 @@ static void prvPTL_SupervisorTask(void* pvParameters)
             {
                 if (pxTask->xIsActive == pdTRUE)
                 {
-                     UART_printf(" >> OVERRUN DETECTED \n");
+                    switch (pxTask->xConfig.eOverrunPolicy)
+                    {
+                        case PTL_POLICY_SKIP:
+                            pxTask->ulOverrunSkips++;
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xNow);
+                            
+                            /* Advance deadline/release to next period without firing */
+                            pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                            break;
+
+                        case PTL_POLICY_CATCH_UP:
+                            pxTask->ulDeadlineMisses++; 
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xNow);
+
+                            /* Release effectively queues the next run */
+                            pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+                            pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                            
+                            /* Signal the task (buffered) */
+                            xTaskNotifyGive(pxTask->xTaskHandle);
+                            break;
+
+                        case PTL_POLICY_KILL:
+                             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xNow);
+                             
+                             /* Execute the Kill & Restart Sequence */
+                             prvApplyPolicy_Kill(pxTask);
+
+                             /* Now Release the new job */
+                             pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+                             pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                             pxTask->xIsActive = pdFALSE; 
+                             
+                             xTaskNotifyGive(pxTask->xTaskHandle);
+                            break;
+                    }
                 } else
                 {
                     /* Update current release timestamp for deadline checking */
@@ -105,5 +140,21 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
 static void prvApplyPolicy_Kill(PTL_TaskObj_t* pxTask)
 {
-    (void) pxTask;
+    /* Delete the running task */
+    vTaskDelete(pxTask->xTaskHandle);
+
+    /* Re-create the task using the stored configuration */
+    BaseType_t xResult = xTaskCreate(
+        prvPTL_GenericWrapper,          
+        pxTask->xConfig.pcName,
+        pxTask->xConfig.usStackDepth,
+        (void*)pxTask,                  
+        pxTask->xConfig.uxPriority,
+        &pxTask->xTaskHandle            
+    );
+
+    if (xResult != pdPASS)
+    {
+        UART_printf("[SCHEDULER] FATAL: Failed to resurrect task!\n");
+    }
 }
