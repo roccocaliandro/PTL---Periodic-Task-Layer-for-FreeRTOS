@@ -57,6 +57,19 @@ BaseType_t PTL_Scheduler_Start(void)
 static void prvPTL_SupervisorTask(void* pvParameters)
 {
     (void) pvParameters;
+    PTL_TaskObj_t* pxTaskList;
+    UBaseType_t uxTaskCount;
+    TickType_t xNow;
+
+    /* Initialize timing with current tick */
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+    const TickType_t xFrequency = 1;
+
+    pxTaskList = PTL_GetTaskList(&uxTaskCount);
+    char pcDebugBuf[64];
+
+    UART_printf(pcDebugBuf);
+    
     for(;;)
     {
         
