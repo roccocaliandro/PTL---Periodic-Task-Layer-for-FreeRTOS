@@ -132,19 +132,61 @@
 
 /*-----------------------------------------------------------
  * PTL Trace Hooks
- * Integrated by Member 3
+ * Integrated by Member 3 - Gianmarco Fabbri
  *----------------------------------------------------------*/
+
 #if ( configUSE_TRACE_FACILITY == 1 )
-    /* Include events definition to get PTL_EventType_t avoiding circular dependency */
-    #include "ptl_events.h" 
-    
-    /* Forward declaration of PTL_LogEvent using correct FreeRTOS types */
-    extern void PTL_LogEvent( const char *pcTaskName, PTL_EventType_t eType, TickType_t xTime );
-    
-    /* Define trace hooks */
-    #define traceTASK_SWITCHED_IN()  PTL_LogEvent( pcTaskGetName( NULL ), PTL_EVENT_SWITCH_IN, xTaskGetTickCount() )
-    
-    #define traceTASK_SWITCHED_OUT() PTL_LogEvent( pcTaskGetName( NULL ), PTL_EVENT_SWITCH_OUT, xTaskGetTickCount() )
-#endif
+
+/* Include PTL events definition */
+#include "ptl_events.h"
+
+/* Forward declarations - use unsigned long to avoid circular TickType_t dependency */
+extern void PTL_LogEvent( const char *pcTaskName, PTL_EventType_t eType, unsigned long xTime );
+extern void PTL_TrackIdleEntry( unsigned long xTime );
+extern void PTL_TrackIdleExit( unsigned long xTime );
+
+/* 
+ * Optimized idle task detection without strcmp() overhead.
+ * Avoids string.h dependency and reduces context switch latency.
+ * FreeRTOS idle task is always named "IDLE" (hardcoded in kernel).
+ */
+#define IS_IDLE_TASK(name) \
+    ( (name) != NULL && \
+      (name)[0] == 'I' && \
+      (name)[1] == 'D' && \
+      (name)[2] == 'L' && \
+      (name)[3] == 'E' && \
+      (name)[4] == '\0' )
+
+/* Trace hooks for context switches with optimized idle detection */
+#define traceTASK_SWITCHED_IN()                                           \
+    do                                                                    \
+    {                                                                     \
+        const char *pcName = pcTaskGetName( NULL );                       \
+        if( IS_IDLE_TASK(pcName) )                                        \
+        {                                                                 \
+            PTL_TrackIdleEntry( (unsigned long)xTaskGetTickCount() );     \
+        }                                                                 \
+        else                                                              \
+        {                                                                 \
+            PTL_LogEvent( pcName, PTL_EVENT_SWITCH_IN, (unsigned long)xTaskGetTickCount() ); \
+        }                                                                 \
+    } while( 0 )
+
+#define traceTASK_SWITCHED_OUT()                                          \
+    do                                                                    \
+    {                                                                     \
+        const char *pcName = pcTaskGetName( NULL );                       \
+        if( IS_IDLE_TASK(pcName) )                                        \
+        {                                                                 \
+            PTL_TrackIdleExit( (unsigned long)xTaskGetTickCount() );      \
+        }                                                                 \
+        else                                                              \
+        {                                                                 \
+            PTL_LogEvent( pcName, PTL_EVENT_SWITCH_OUT, (unsigned long)xTaskGetTickCount() ); \
+        }                                                                 \
+    } while( 0 )
+
+#endif /* configUSE_TRACE_FACILITY */
 
 #endif /* FREERTOS_CONFIG_H */
