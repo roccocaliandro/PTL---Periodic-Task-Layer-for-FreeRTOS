@@ -1,111 +1,103 @@
+/*
+ * FreeRTOS V202212.00
+ * Copyright (C) 2020 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * https://www.FreeRTOS.org
+ * https://github.com/FreeRTOS
+ */
+
 /**
- * @file    ptl_trace. c
- * @brief   PTL Trace
- * @author  Member 3 (Group 38)
+ * @file ptl_trace.c
+ * @brief PTL Trace System Implementation
+ * @author Member 3 (Group 38) - Gianmarco Fabbri
  */
 
 #include "ptl_trace.h"
 #include "uart.h"
+#include <string.h>
+#include <stdio.h>
 
-/**
- * Trace Buffer Storage
- * Static array in RAM for fast access.
- */
-static PTL_TraceRecord_t xTraceBuffer[PTL_TRACE_BUFFER_SIZE];
+/** @brief Circular buffer for trace records (pre-allocated in RAM). */
+static PTL_TraceRecord_t xTraceBuffer[ PTL_TRACE_BUFFER_SIZE ];
 
-/**
- * Write Index
- * Points to the NEXT available slot in the buffer.
- */
+/** @brief Write index for circular buffer. */
 static volatile uint32_t ulWriteIndex = 0;
 
-/**
- * Buffer Full Flag
- * Used to correctly identify the start of the trace (oldest record)
- * when the buffer has wrapped around.
- */
+/** @brief Flag indicating if buffer has wrapped around. */
 static BaseType_t xBufferWrapped = pdFALSE;
 
-/* CPU Load Counters */
-static volatile uint32_t ulIdleCycleCount = 0;
+/** @brief Accumulated idle time in ticks. */
+static volatile TickType_t xIdleTimeTotal = 0;
 
-/* Lookup table: enum convertion to a string */
-static const char* pcEventNames[] = {
-    "SWITCH_IN",
-    "JOB_START",
-    "JOB_END",
-    "SWITCH_OUT",
-    "DEADLINE_MISS",
-    "IDLE_START",
-    "IDLE_END"
+/** @brief Timestamp of last idle task entry. */
+static volatile TickType_t xLastIdleEntry = 0;
+
+/** @brief Readable event names (aligned with PTL_EventType_t). */
+static const char *pcEventNames[] = {
+    "RELEASE",         /* 0 */
+    "START",           /* 1 */
+    "COMPLETE",        /* 2 */
+    "DEADLINE_MISS",   /* 3 */
+    "OVERRUN_SKIP",    /* 4 */
+    "OVERRUN_KILL",    /* 5 */
+    "OVERRUN_CATCHUP", /* 6 */
+    "SWITCH_IN",       /* 7 */
+    "SWITCH_OUT",      /* 8 */
+    "IDLE_START",      /* 9 */
+    "IDLE_END"         /* 10 */
 };
 
-/**
- * @brief Initialize the circular trace buffer and internal index.
- * Resets write index and wrap-around flag to get clean start of trace.
- */
-void PTL_TraceInit(void)
+void PTL_TraceInit( void )
 {
     ulWriteIndex = 0;
     xBufferWrapped = pdFALSE;
-    ulIdleCycleCount = 0;
+    xIdleTimeTotal = 0;
+    xLastIdleEntry = 0;
 }
 
-/**
- * @brief Logs an event into the circular trace buffer.
- *
- * Stores the task name, event type, and timestamp in the buffer at the current
- * write index. Increments the index effectively in a circular manner.
- * Safe for use in Kernel Hooks and ISRs.
- *
- * @param pcTaskName Pointer to the task name string.
- * @param eType      Function or system event type.
- * @param xTime      Current tick count.
- */
-void PTL_LogEvent(const char* pcTaskName, PTL_EventType_t eType, TickType_t xTime)
+void PTL_LogEvent( const char *pcTaskName, PTL_EventType_t eType, TickType_t xTime )
 {
-    /* --- CRITICAL SECTION ---
-     * Prevents tasks from interrupting the following operations.
-     */
-    /* Record event data directly into the pre-allocated buffer */
-    taskENTER_CRITICAL();
+    /* Called from trace hook - this is a ISR-safe version */
+    UBaseType_t uxSavedInterruptStatus;
+    uxSavedInterruptStatus = taskENTER_CRITICAL_FROM_ISR();
     {
-        /* Record event data */
-        xTraceBuffer[ulWriteIndex].pcTaskName = pcTaskName;
-        xTraceBuffer[ulWriteIndex].eEvent = eType;
-        xTraceBuffer[ulWriteIndex].xTimestamp = xTime;
+        xTraceBuffer[ ulWriteIndex ].pcTaskName = pcTaskName;
+        xTraceBuffer[ ulWriteIndex ].eEvent = eType;
+        xTraceBuffer[ ulWriteIndex ].xTimestamp = xTime;
 
         ulWriteIndex++;
-        if (ulWriteIndex >= PTL_TRACE_BUFFER_SIZE)
+        if( ulWriteIndex >= PTL_TRACE_BUFFER_SIZE )
         {
             ulWriteIndex = 0;
             xBufferWrapped = pdTRUE;
         }
     }
-    taskEXIT_CRITICAL();
+    taskEXIT_CRITICAL_FROM_ISR( uxSavedInterruptStatus );
 }
 
-/**
- * @brief Prints the recorded trace history to the console.
- *
- * Scans the circular buffer and prints events in chronological order.
- * Handles the wrap-around case to ensure the oldest event is printed first.
- * Uses standard printf for output.
- */
-/**
- * @brief Prints trace.
- * NOTE: Printing pauses the Real-Time system (because of UART).
- * Only call this at the END of the experiment.
- */
-void PTL_PrintTrace(void)
+void PTL_PrintTrace( void )
 {
-    uint32_t i;
-    uint32_t ulCount;
-    uint32_t ulStartIndex;
-    char pcBuffer[128]; 
+    uint32_t i, ulCount, ulStartIndex;
+    char pcBuffer[ 256 ];
 
     taskENTER_CRITICAL();
-
     if( xBufferWrapped == pdTRUE )
     {
         ulCount = PTL_TRACE_BUFFER_SIZE;
@@ -116,51 +108,69 @@ void PTL_PrintTrace(void)
         ulCount = ulWriteIndex;
         ulStartIndex = 0;
     }
-
     taskEXIT_CRITICAL();
 
-    UART_printf("\n==========================================\n");
-    snprintf(pcBuffer, sizeof(pcBuffer), "         PTL TRACE DUMP (Size: %d)       \n", PTL_TRACE_BUFFER_SIZE);
-    UART_printf(pcBuffer);
-    UART_printf("==========================================\n");
-    UART_printf("Time(ms)\tEventID\t\tTask Name\n");
-    UART_printf("------------------------------------------\n");
+    UART_printf( "\n===== PTL TRACE =====\n" );
 
     for( i = 0; i < ulCount; i++ )
     {
-        uint32_t ulActualIndex = ( ulStartIndex + i ) % PTL_TRACE_BUFFER_SIZE;
-        PTL_TraceRecord_t *pxRec = &xTraceBuffer[ ulActualIndex ];
+        uint32_t ulIdx = ( ulStartIndex + i ) % PTL_TRACE_BUFFER_SIZE;
+        PTL_TraceRecord_t *pxRec = &xTraceBuffer[ ulIdx ];
 
-        /* Safety check for NULL names */
-        const char* safeName = (pxRec->pcTaskName) ? pxRec->pcTaskName : "SYSTEM";
-        
-        /* Safety check for Event ID (to prevent crash if the enum is out of range) */
-        const char* eventString = "UNKNOWN";
-        if( pxRec->eEvent >= 0 && pxRec->eEvent < PTL_EVENT_COUNT ) {
-            eventString = pcEventNames[ pxRec->eEvent ];
-        }
-        snprintf( pcBuffer, sizeof(pcBuffer), "%u\t\t%s\t\t%s\n", 
-                (unsigned int)pxRec->xTimestamp, 
-                eventString,
-                safeName );
-        
-        UART_printf(pcBuffer);
+        const char *safeName = ( pxRec->pcTaskName ) ? pxRec->pcTaskName : "SYS";
+        const char *eventStr = ( pxRec->eEvent < PTL_EVENT_COUNT ) ?
+                               pcEventNames[ pxRec->eEvent ] : "UNKNOWN";
+
+        snprintf( pcBuffer, sizeof( pcBuffer ), "[%4u] %s %s\n",
+                  ( unsigned int ) pxRec->xTimestamp, safeName, eventStr );
+        UART_printf( pcBuffer );
     }
-    
-    snprintf(pcBuffer, sizeof(pcBuffer), "\nTotal Records: %u\n", (unsigned int)ulCount);
-    UART_printf(pcBuffer);
-    
-    /* Idle Count(optional) */
-    snprintf(pcBuffer, sizeof(pcBuffer), "Idle Hooks Calls: %u\n", (unsigned int)ulIdleCycleCount);
-    UART_printf(pcBuffer);
 
-    UART_printf("==========================================\n");
+    UART_printf( "======================================\n" );
 }
 
-/* * HOOK per contare i cicli di Idle (Carico CPU).
- * Da abilitare in FreeRTOSConfig.h
- */
+void PTL_TrackIdleEntry( TickType_t xTime )
+{
+    /* Called from trace hook - this is a ISR-safe version */
+    UBaseType_t uxSavedInterruptStatus;
+    uxSavedInterruptStatus = taskENTER_CRITICAL_FROM_ISR();
+    xLastIdleEntry = xTime;
+    taskEXIT_CRITICAL_FROM_ISR( uxSavedInterruptStatus );
+    
+    PTL_LogEvent( "IDLE", PTL_EVENT_IDLE_START, xTime );
+}
+
+void PTL_TrackIdleExit( TickType_t xTime )
+{
+    /* Called from trace hook - this is a ISR-safe version */
+    UBaseType_t uxSavedInterruptStatus;
+    uxSavedInterruptStatus = taskENTER_CRITICAL_FROM_ISR();
+    
+    if( xTime >= xLastIdleEntry )
+    {
+        xIdleTimeTotal += ( xTime - xLastIdleEntry );
+    }
+    
+    taskEXIT_CRITICAL_FROM_ISR( uxSavedInterruptStatus );
+    
+    PTL_LogEvent( "IDLE", PTL_EVENT_IDLE_END, xTime );
+}
+
+
+void PTL_GetTraceStatistics( PTL_TraceStats_t *pxStats )
+{
+}
+
+void PTL_PrintStatistics( void )
+{
+}
+
 void vApplicationIdleHook( void )
 {
-    ulIdleCycleCount++;
+    /* Called repeatedly during idle - no action needed here.
+     * Idle time tracking is handled in PTL_TrackIdleEntry/Exit(). */
+}
+
+void vApplicationStackOverflowHook( TaskHandle_t xTask, char *pcTaskName )
+{
 }
