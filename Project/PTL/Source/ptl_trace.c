@@ -21,6 +21,7 @@
  *
  * https://www.FreeRTOS.org
  * https://github.com/FreeRTOS
+ * 
  */
 
 /**
@@ -159,6 +160,67 @@ void PTL_TrackIdleExit( TickType_t xTime )
 
 void PTL_GetTraceStatistics( PTL_TraceStats_t *pxStats )
 {
+    uint32_t i, ulCount, ulStartIndex;
+
+    if( pxStats == NULL )
+    {
+        return;
+    }
+
+    memset( pxStats, 0, sizeof( PTL_TraceStats_t ) );
+
+    taskENTER_CRITICAL();
+    if( xBufferWrapped == pdTRUE )
+    {
+        ulCount = PTL_TRACE_BUFFER_SIZE;
+        ulStartIndex = ulWriteIndex;
+    }
+    else
+    {
+        ulCount = ulWriteIndex;
+        ulStartIndex = 0;
+    }
+
+    if( ulCount > 0 )
+    {
+        uint32_t ulLastIdx = ( ulStartIndex + ulCount - 1 ) % PTL_TRACE_BUFFER_SIZE;
+        pxStats->ulTotalTimeMs = xTraceBuffer[ ulLastIdx ].xTimestamp;
+    }
+
+    pxStats->ulIdleTimeMs = xIdleTimeTotal;
+    taskEXIT_CRITICAL();
+
+    for( i = 0; i < ulCount; i++ )
+    {
+        uint32_t ulIdx = ( ulStartIndex + i ) % PTL_TRACE_BUFFER_SIZE;
+        PTL_TraceRecord_t *pxRec = &xTraceBuffer[ ulIdx ];
+
+        switch( pxRec->eEvent )
+        {
+            case PTL_EVENT_RELEASE:
+                pxStats->ulTotalReleases++;
+                break;
+            case PTL_EVENT_COMPLETE:
+                pxStats->ulTotalCompletions++;
+                break;
+            case PTL_EVENT_DEADLINE_MISS:
+                pxStats->ulDeadlineMisses++;
+                break;
+            case PTL_EVENT_OVERRUN_SKIP:
+            case PTL_EVENT_OVERRUN_KILL:
+            case PTL_EVENT_OVERRUN_CATCHUP:
+                pxStats->ulOverrunCount++;
+                break;
+            default:
+                break;
+        }
+    }
+
+    if( pxStats->ulTotalTimeMs > 0 )
+    {
+        uint32_t ulActiveTicks = pxStats->ulTotalTimeMs - pxStats->ulIdleTimeMs;
+        pxStats->fCPUUtilization = ( ( float ) ulActiveTicks / ( float ) pxStats->ulTotalTimeMs ) * 100.0f;
+    }
 }
 
 void PTL_PrintStatistics( void )
@@ -173,4 +235,11 @@ void vApplicationIdleHook( void )
 
 void vApplicationStackOverflowHook( TaskHandle_t xTask, char *pcTaskName )
 {
+    ( void ) xTask;
+    
+    UART_printf( "[FATAL] Stack Overflow: " );
+    UART_printf( pcTaskName );
+    UART_printf( "\n" );
+    
+    for( ;; ){}
 }

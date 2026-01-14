@@ -21,6 +21,7 @@
  *
  * https://www.FreeRTOS.org
  * https://github.com/FreeRTOS
+ * 
  */
 
 /**
@@ -40,18 +41,18 @@
  */
 typedef enum
 {
-    PTL_EVENT_RELEASE = 0,        /**< Task released by dispatcher */
-    PTL_EVENT_START,              /**< Task job execution started */
-    PTL_EVENT_COMPLETE,           /**< Task job completed successfully */
-    PTL_EVENT_DEADLINE_MISS,      /**< Task missed its deadline */
-    PTL_EVENT_OVERRUN_SKIP,       /**< Overrun detected, SKIP policy applied */
-    PTL_EVENT_OVERRUN_KILL,       /**< Overrun detected, KILL policy applied */
-    PTL_EVENT_OVERRUN_CATCHUP,    /**< Overrun detected, CATCH_UP policy applied */
-    PTL_EVENT_SWITCH_IN,          /**< Task switched in by FreeRTOS scheduler */
-    PTL_EVENT_SWITCH_OUT,         /**< Task switched out by FreeRTOS scheduler */
-    PTL_EVENT_IDLE_START,         /**< Idle task execution started */
-    PTL_EVENT_IDLE_END,           /**< Idle task execution ended */
-    PTL_EVENT_COUNT               /**< Total number of event types */
+    PTL_EVENT_RELEASE = 0,        /* Task released by dispatcher */
+    PTL_EVENT_START,              /* Task job execution started */
+    PTL_EVENT_COMPLETE,           /* Task job completed successfully */
+    PTL_EVENT_DEADLINE_MISS,      /* Task missed its deadline */
+    PTL_EVENT_OVERRUN_SKIP,       /* Overrun detected, SKIP policy applied */
+    PTL_EVENT_OVERRUN_KILL,       /* Overrun detected, KILL policy applied */
+    PTL_EVENT_OVERRUN_CATCHUP,    /* Overrun detected, CATCH_UP policy applied */
+    PTL_EVENT_SWITCH_IN,          /* Task switched in by FreeRTOS scheduler */
+    PTL_EVENT_SWITCH_OUT,         /* Task switched out by FreeRTOS scheduler */
+    PTL_EVENT_IDLE_START,         /* Idle task execution started */
+    PTL_EVENT_IDLE_END,           /* Idle task execution ended */
+    PTL_EVENT_COUNT               /* Total number of event types */
 } PTL_EventType_t;
 
 #endif /* PTL_EVENTS_H */
