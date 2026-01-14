@@ -55,7 +55,7 @@
 #define configUSE_CO_ROUTINES                    0
 #define configUSE_MUTEXES                        1
 #define configUSE_RECURSIVE_MUTEXES              1
-#define configCHECK_FOR_STACK_OVERFLOW           0
+#define configCHECK_FOR_STACK_OVERFLOW           2
 #define configUSE_MALLOC_FAILED_HOOK             0
 #define configUSE_QUEUE_SETS                     1
 #define configUSE_COUNTING_SEMAPHORES            1
@@ -159,32 +159,33 @@ extern void PTL_TrackIdleExit( unsigned long xTime );
       (name)[4] == '\0' )
 
 /* Trace hooks for context switches with optimized idle detection */
-#define traceTASK_SWITCHED_IN()                                           \
-    do                                                                    \
-    {                                                                     \
-        const char *pcName = pcTaskGetName( NULL );                       \
-        if( IS_IDLE_TASK(pcName) )                                        \
-        {                                                                 \
-            PTL_TrackIdleEntry( (unsigned long)xTaskGetTickCount() );     \
-        }                                                                 \
-        else                                                              \
-        {                                                                 \
-            PTL_LogEvent( pcName, PTL_EVENT_SWITCH_IN, (unsigned long)xTaskGetTickCount() ); \
-        }                                                                 \
-    } while( 0 )
+#define traceTASK_SWITCHED_IN()                                 \
+do {                                                            \
+    unsigned long xTime = (unsigned long)xTaskGetTickCount();   \
+    const char *pcName = pcTaskGetName( NULL );                 \
+    if( IS_IDLE_TASK(pcName) )                                  \
+    {                                                           \
+        PTL_TrackIdleEntry( xTime );                            \
+    }                                                           \
+    else                                                        \
+    {                                                           \
+        PTL_LogEvent( pcName, PTL_EVENT_SWITCH_IN, xTime );     \
+    }                                                           \
+} while( 0 )
 
-#define traceTASK_SWITCHED_OUT()                                          \
-    do                                                                    \
-    {                                                                     \
-        const char *pcName = pcTaskGetName( NULL );                       \
-        if( IS_IDLE_TASK(pcName) )                                        \
-        {                                                                 \
-            PTL_TrackIdleExit( (unsigned long)xTaskGetTickCount() );      \
-        }                                                                 \
-        else                                                              \
-        {                                                                 \
-            PTL_LogEvent( pcName, PTL_EVENT_SWITCH_OUT, (unsigned long)xTaskGetTickCount() ); \
-        }                                                                 \
+#define traceTASK_SWITCHED_OUT()                                        \
+    do                                                                  \
+    {                                                                   \
+        unsigned long xTime = (unsigned long)xTaskGetTickCount();       \
+        const char *pcName = pcTaskGetName( NULL );                     \
+        if( IS_IDLE_TASK(pcName) )                                      \
+        {                                                               \
+            PTL_TrackIdleExit( xTime );                                 \
+        }                                                               \
+        else                                                            \
+        {                                                               \
+            PTL_LogEvent( pcName, PTL_EVENT_SWITCH_OUT, xTime );        \
+        }                                                               \
     } while( 0 )
 
 #endif /* configUSE_TRACE_FACILITY */

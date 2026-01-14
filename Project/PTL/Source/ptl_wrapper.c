@@ -50,7 +50,7 @@ static void prvUint32ToString(uint32_t num, char* buf)
 /*============================================================================
  * GENERIC TASK WRAPPER
  *===========================================================================*/
-void prvPTL_GenericWrapper(void* pvParameters)
+void PTL_GenericWrapper(void* pvParameters)
 {
     PTL_TaskObj_t* pxTask = (PTL_TaskObj_t*)pvParameters;
     TickType_t xEffectiveDeadline;
@@ -208,13 +208,13 @@ BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
         pxTask->xDeadlineMissed     = pdFALSE;
         pxTask->ulJobsCompleted     = 0;
         pxTask->ulDeadlineMisses    = 0;
-        pxTask->ulOverrunCount      = 0;
         pxTask->ulOverrunKills      = 0;
-        pxTask->ulOverrunCatchups   = 0;
+        pxTask->ulOverrunCatchUps   = 0;
+        pxTask->ulOverrunSkips      = 0;
         
         /* Create FreeRTOS task */
         BaseType_t xResult = xTaskCreate(
-            prvPTL_GenericWrapper,
+            PTL_GenericWrapper,
             pxConfig->pcName,
             pxConfig->usStackDepth,
             (void*)pxTask,
@@ -279,7 +279,9 @@ void PTL_GetTaskStats(UBaseType_t uxTaskIndex, uint32_t* pulJobs,
     taskENTER_CRITICAL();
     if (pulJobs)     *pulJobs     = pxTask->ulJobsCompleted;
     if (pulMisses)   *pulMisses   = pxTask->ulDeadlineMisses;
-    if (pulOverruns) *pulOverruns = pxTask->ulOverrunCount;
+    if (pulOverruns) *pulOverruns = pxTask->ulOverrunSkips + 
+                                    pxTask->ulOverrunKills + 
+                                    pxTask->ulOverrunCatchUps;
     taskEXIT_CRITICAL();
 }
 

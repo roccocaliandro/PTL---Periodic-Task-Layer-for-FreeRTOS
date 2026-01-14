@@ -34,6 +34,8 @@
 #include "ptl_trace.h"
 #include "ptl_events.h"
 #include "uart.h"
+#include <string.h>
+#include <stdio.h>
 
 /* * The Supervisor runs at the absolute highest priority to ensure 
  * strict timing enforcement over all other tasks.
@@ -44,7 +46,7 @@
 #define PTL_SUPERVISOR_STACK      ( configMINIMAL_STACK_SIZE * 2 )
 
 /* Required for KILL policy regeneration */
-extern void prvPTL_GenericWrapper(void* pvParameters); 
+extern void PTL_GenericWrapper(void* pvParameters); 
 
 
 static void prvPTL_SupervisorTask(void* pvParameters);
@@ -79,30 +81,35 @@ BaseType_t PTL_Scheduler_Start(void)
     return xReturn;
 }
 
-/* Placeholder*/
 static void prvPTL_SupervisorTask(void* pvParameters)
 {
     (void) pvParameters;
     PTL_TaskObj_t* pxTaskList;
     UBaseType_t uxTaskCount;
     TickType_t xNow;
-
-    /* Initialize timing with current tick */
-    TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xFrequency = 1;
+    char pcDebugBuf[64];
 
     pxTaskList = PTL_GetTaskList(&uxTaskCount);
-    char pcDebugBuf[64];
+    /* Initialize timing with current tick */
+    TickType_t xLastWakeTime = xTaskGetTickCount();
+    const TickType_t xSupervisorPeriod = pdMS_TO_TICKS( 1 );
+
+    /* Alignment at system start time */
+    TickType_t xSystemStartTime = xLastWakeTime;
+    for (UBaseType_t i = 0; i < uxTaskCount; i++)
+        {
+        pxTaskList[i].xNextReleaseTime = xSystemStartTime;
+        }
+
     snprintf( pcDebugBuf, sizeof(pcDebugBuf), 
               "[SCHEDULER] Supervisor Running at Priority %d\n", 
               (int)PTL_SUPERVISOR_PRIORITY );
-
 
     UART_printf(pcDebugBuf);
 
     for(;;)
     {  
-       vTaskDelayUntil(&xLastWakeTime, xFrequency);
+       vTaskDelayUntil(&xLastWakeTime, xSupervisorPeriod);
        xNow = xTaskGetTickCount();
 
        
@@ -114,55 +121,56 @@ static void prvPTL_SupervisorTask(void* pvParameters)
             /* Check if it's time to release this task */
             if (xNow >= pxTask->xNextReleaseTime)
             {
-                if (pxTask->xIsActive == pdTRUE)
+                /* Check atomicity: read the state in critical section in order to avoid race condition*/
+                BaseType_t xTaskIsStillRunning;
+                taskENTER_CRITICAL();
+                xTaskIsStillRunning = pxTask->xIsActive;
+                taskEXIT_CRITICAL();
+                if (xTaskIsStillRunning == pdTRUE)
                 {
-                    switch (pxTask->xConfig.eOverrunPolicy)
-{
-    case PTL_POLICY_SKIP:
-        pxTask->ulOverrunSkips++;
+                    switch (PTL_GetPolicy())
+                    {
+                        case PTL_POLICY_SKIP:
+                            pxTask->ulOverrunSkips++;
 
-        /* Skip */
-        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_SKIP, xNow);
-        
-        pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-        break;
+                            /* Skip */
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_SKIP, xNow);
+                            
+                            pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                            break;
 
-    case PTL_POLICY_CATCH_UP:
-        //pxTask->ulOverrunCatchUps++; 
+                        case PTL_POLICY_CATCH_UP:
+                            pxTask->ulOverrunCatchUps++; 
 
-        /* Catch Up*/
-        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_CATCHUP, xNow);
+                            /* Catch Up*/
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_CATCHUP, xNow);
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
+                            pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+                            pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                            xTaskNotifyGive(pxTask->xTaskHandle);
+                            break;
 
-        pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
-        pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-        xTaskNotifyGive(pxTask->xTaskHandle);
-        break;
+                        case PTL_POLICY_KILL:
+                            pxTask->ulOverrunKills++;
+                            /* Kill */
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_KILL, xNow);
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
+                            prvApplyPolicy_Kill(pxTask);
 
-    case PTL_POLICY_KILL:
-        //pxTask->ulOverrunKills++;
-         /* Kill */
-         PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_KILL, xNow);
-         
-         prvApplyPolicy_Kill(pxTask);
-
-         pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
-         pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-         pxTask->xIsActive = pdFALSE; 
-         
-         xTaskNotifyGive(pxTask->xTaskHandle);
-        break;
-}
+                            pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+                            pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                            
+                            xTaskNotifyGive(pxTask->xTaskHandle);
+                            break;
+                    }
                 } else
-                {
-                    /* Update current release timestamp for deadline checking */
-                    pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
-                    
-                    /* Schedule next release */
-                    pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-
-                    /* Wake up the task */
-                    xTaskNotifyGive(pxTask->xTaskHandle);
-                }
+                    {
+                        /* Release the task normally */
+                        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
+                        pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+                        pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                        xTaskNotifyGive(pxTask->xTaskHandle);
+                    }
             }
         }
     }
@@ -170,21 +178,31 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
 static void prvApplyPolicy_Kill(PTL_TaskObj_t* pxTask)
 {
-    /* Delete the running task */
-    vTaskDelete(pxTask->xTaskHandle);
-
-    /* Re-create the task using the stored configuration */
+    /* Delete the overrun task */
+    TaskHandle_t xOldHandle = pxTask->xTaskHandle;
+    vTaskDelete(xOldHandle);
+    
+    /* Reset task state */
+    pxTask->xIsActive = pdFALSE;
+    pxTask->xDeadlineMissed = pdFALSE;
+    
+    /* Re-create the task */
     BaseType_t xResult = xTaskCreate(
-        prvPTL_GenericWrapper,          
+        PTL_GenericWrapper,
         pxTask->xConfig.pcName,
         pxTask->xConfig.usStackDepth,
-        (void*)pxTask,                  
+        (void*)pxTask,
         pxTask->xConfig.uxPriority,
-        &pxTask->xTaskHandle            
+        &pxTask->xTaskHandle
     );
-
+    
     if (xResult != pdPASS)
-    {
-        UART_printf("[SCHEDULER] FATAL: Failed to resurrect task!\n");
-    }
+        {
+            UART_printf("[SCHEDULER] FATAL: Failed to resurrect task: ");
+            UART_printf(pxTask->xConfig.pcName);
+            UART_printf("\n");
+        
+            /* Hang system */
+            for(;;);
+        }
 }

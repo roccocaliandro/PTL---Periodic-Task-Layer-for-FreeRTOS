@@ -49,9 +49,9 @@ typedef struct {
     volatile BaseType_t     xDeadlineMissed;
     uint32_t                ulJobsCompleted;
     uint32_t                ulDeadlineMisses;
-    uint32_t                ulOverrunCount;
+    uint32_t                ulOverrunSkips;
     uint32_t                ulOverrunKills;
-    uint32_t                ulOverrunCatchups;
+    uint32_t                ulOverrunCatchUps;
 } PTL_TaskObj_t;
 
 // API (public)
@@ -66,7 +66,7 @@ PTL_TaskObj_t* PTL_GetTaskList(UBaseType_t* puxCount);
 BaseType_t PTL_IsTracingEnabled(void);
 PTL_OverrunPolicy_t PTL_GetPolicy(void);
 
-void prvPTL_GenericWrapper(void* pvParameters);
+void PTL_GenericWrapper(void* pvParameters);
 BaseType_t PTL_Scheduler_Start(void);
 
 #ifdef __cplusplus
