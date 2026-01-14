@@ -50,6 +50,8 @@ typedef struct {
     uint32_t                ulJobsCompleted;
     uint32_t                ulDeadlineMisses;
     uint32_t                ulOverrunCount;
+    uint32_t                ulOverrunKills;
+    uint32_t                ulOverrunCatchups;
 } PTL_TaskObj_t;
 
 // API (public)

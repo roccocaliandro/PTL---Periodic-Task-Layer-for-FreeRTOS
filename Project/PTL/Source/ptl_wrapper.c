@@ -202,13 +202,15 @@ BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
         
         /* Initialize runtime state */
         pxTask->xTaskHandle         = NULL;
-        pxTask->xNextReleaseTime    = 0;  /* Member 1 will set at t_0 */
+        pxTask->xNextReleaseTime    = 0;  
         pxTask->xCurrentReleaseTime = 0;
         pxTask->xIsActive           = pdFALSE;
         pxTask->xDeadlineMissed     = pdFALSE;
         pxTask->ulJobsCompleted     = 0;
         pxTask->ulDeadlineMisses    = 0;
         pxTask->ulOverrunCount      = 0;
+        pxTask->ulOverrunKills      = 0;
+        pxTask->ulOverrunCatchups   = 0;
         
         /* Create FreeRTOS task */
         BaseType_t xResult = xTaskCreate(
