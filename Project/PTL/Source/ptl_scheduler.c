@@ -34,6 +34,8 @@
 #include "ptl_trace.h"
 #include "ptl_events.h"
 #include "uart.h"
+#include <string.h>
+#include <stdio.h>
 
 /* * The Supervisor runs at the absolute highest priority to ensure 
  * strict timing enforcement over all other tasks.
