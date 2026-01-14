@@ -44,7 +44,7 @@
 #define PTL_SUPERVISOR_STACK      ( configMINIMAL_STACK_SIZE * 2 )
 
 /* Required for KILL policy regeneration */
-extern void prvPTL_GenericWrapper(void* pvParameters); 
+extern void PTL_GenericWrapper(void* pvParameters); 
 
 
 static void prvPTL_SupervisorTask(void* pvParameters);
@@ -186,7 +186,7 @@ static void prvApplyPolicy_Kill(PTL_TaskObj_t* pxTask)
     
     /* Re-create the task */
     BaseType_t xResult = xTaskCreate(
-        prvPTL_GenericWrapper,
+        PTL_GenericWrapper,
         pxTask->xConfig.pcName,
         pxTask->xConfig.usStackDepth,
         (void*)pxTask,
