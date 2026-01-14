@@ -90,7 +90,7 @@ static void prvPTL_SupervisorTask(void* pvParameters)
     pxTaskList = PTL_GetTaskList(&uxTaskCount);
     /* Initialize timing with current tick */
     TickType_t xLastWakeTime = xTaskGetTickCount();
-    const TickType_t xFrequency = 1;
+    const TickType_t xSupervisorPeriod = pdMS_TO_TICKS( 1 );
 
     /* Alignment at system start time */
     TickType_t xSystemStartTime = xLastWakeTime;
@@ -107,7 +107,7 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
     for(;;)
     {  
-       vTaskDelayUntil(&xLastWakeTime, xFrequency);
+       vTaskDelayUntil(&xLastWakeTime, xSupervisorPeriod);
        xNow = xTaskGetTickCount();
 
        
@@ -157,19 +157,18 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
                             pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
                             pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-                            pxTask->xIsActive = pdFALSE; 
                             
                             xTaskNotifyGive(pxTask->xTaskHandle);
                             break;
                     }
                 } else
-                {
-                    /* Release the task normally */
-                    PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
-                    pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
-                    pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-                    xTaskNotifyGive(pxTask->xTaskHandle);
-                }
+                    {
+                        /* Release the task normally */
+                        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
+                        pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+                        pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+                        xTaskNotifyGive(pxTask->xTaskHandle);
+                    }
             }
         }
     }
@@ -177,21 +176,31 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
 static void prvApplyPolicy_Kill(PTL_TaskObj_t* pxTask)
 {
-    /* Delete the running task */
-    vTaskDelete(pxTask->xTaskHandle);
-
-    /* Re-create the task using the stored configuration */
+    /* Delete the overrun task */
+    TaskHandle_t xOldHandle = pxTask->xTaskHandle;
+    vTaskDelete(xOldHandle);
+    
+    /* Reset task state */
+    pxTask->xIsActive = pdFALSE;
+    pxTask->xDeadlineMissed = pdFALSE;
+    
+    /* Re-create the task */
     BaseType_t xResult = xTaskCreate(
-        prvPTL_GenericWrapper,          
+        prvPTL_GenericWrapper,
         pxTask->xConfig.pcName,
         pxTask->xConfig.usStackDepth,
-        (void*)pxTask,                  
+        (void*)pxTask,
         pxTask->xConfig.uxPriority,
-        &pxTask->xTaskHandle            
+        &pxTask->xTaskHandle
     );
-
+    
     if (xResult != pdPASS)
-    {
-        UART_printf("[SCHEDULER] FATAL: Failed to resurrect task!\n");
-    }
+        {
+            UART_printf("[SCHEDULER] FATAL: Failed to resurrect task: ");
+            UART_printf(pxTask->xConfig.pcName);
+            UART_printf("\n");
+        
+            /* Hang system */
+            for(;;);
+        }
 }
