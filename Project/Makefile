@@ -13,7 +13,6 @@ KERNEL_PORT_DIR := $(KERNEL_DIR)/portable/GCC/ARM_CM3
 
 # Where to store all the generated files (objects, elf and map)
 OUTPUT_DIR := ./Output
-
 DEMO_NAME := Project
 ELF := $(OUTPUT_DIR)/$(DEMO_NAME).elf
 MAP := $(OUTPUT_DIR)/$(DEMO_NAME).map
@@ -24,22 +23,21 @@ LD := arm-none-eabi-gcc
 SIZE := arm-none-eabi-size
 
 # Target embedded board and CPU
-MACHINE := mps2-an385 
+MACHINE := mps2-an385
 CPU := cortex-m3
 
-
 # Use -s to connect to gdb port 1234 and -S to wait before executing
-QEMU_FLAGS_DBG = -s -S 
+QEMU_FLAGS_DBG = -s -S
 
 INCLUDE_DIRS = -I$(KERNEL_DIR)/include -I$(KERNEL_PORT_DIR)
 INCLUDE_DIRS += -I$(PROJECT_FOLDER)
 INCLUDE_DIRS += -I$(UTILS_FOLDER)
-#INCLUDE_DIRS += -I$(PTL_FOLDER)/include
+INCLUDE_DIRS += -I$(PTL_FOLDER)/include    # ← DECOMMENTARE
 
 VPATH += $(KERNEL_DIR) $(KERNEL_PORT_DIR) $(KERNEL_DIR)/portable/MemMang
 VPATH += $(PROJECT_FOLDER)
 VPATH += $(UTILS_FOLDER)
-#VPATH += $(PTL_FOLDER)/Source
+VPATH += $(PTL_FOLDER)/source              # ← DECOMMENTARE (lowercase 'source')
 
 # Include paths. See INCLUDE_DIRS
 CFLAGS = $(INCLUDE_DIRS)
@@ -49,6 +47,7 @@ CFLAGS += -ffreestanding
 
 # Target ARM cortex M3 processor
 CFLAGS += -mcpu=$(CPU)
+
 # Use the thumb 16 bits instruction set. Required for cortex-M
 CFLAGS += -mthumb
 
@@ -58,19 +57,19 @@ CFLAGS += -Wall
 # Print extra warnings, not included in -Wall
 CFLAGS += -Wextra
 
-# Print warnings about variable shadowing (var name = outer scope var name)
+# Print warnings about variable shadowing
 CFLAGS += -Wshadow
 
 # Include debug information (-g) with maximum level of detail (3)
 CFLAGS += -g3
 
-# Optimize (-O) the size (s) of the generated executable 
+# Optimize (-O) the size (s) of the generated executable
 CFLAGS += -Os
 
-# Place each function in a dedicated section (see -gc-sections in LDFLAGS)
+# Place each function in a dedicated section
 CFLAGS += -ffunction-sections
 
-# Place each variable in a dedicated section (see -gc-sections in LDFLAGS)
+# Place each variable in a dedicated section
 CFLAGS += -fdata-sections
 
 # Specify the linker script
@@ -85,11 +84,10 @@ LDFLAGS += -specs=nano.specs
 # Optimize compilation targeting a system without any operating system
 LDFLAGS += -specs=nosys.specs
 
-# Generate map file with memory layout. Pass option to the linker (-Xlinker)
+# Generate map file with memory layout
 LDFLAGS += -Xlinker -Map=$(MAP)
 
-# Remove unused sections. Used with -ffunction-sections and -fdata-sections
-# optimized memory. Pass option to the linker (-Xlinker)
+# Remove unused sections
 LDFLAGS += -Xlinker --gc-sections
 
 # Link specifically for cortex M3 and thumb instruction set
@@ -106,10 +104,18 @@ SOURCE_FILES += $(KERNEL_DIR)/portable/GCC/ARM_CM3/port.c
 SOURCE_FILES += $(PROJECT_FOLDER)/main.c
 SOURCE_FILES += $(UTILS_FOLDER)/uart.c
 
+# PTL files (← AGGIUNGERE QUESTE LINEE)
+SOURCE_FILES += $(PTL_FOLDER)/source/ptl_trace.c
+SOURCE_FILES += $(PTL_FOLDER)/source/ptl_wrapper.c
+SOURCE_FILES += $(PTL_FOLDER)/source/ptl_scheduler.c
+
+# Tests (← OPZIONALE - solo se vuoi compilare i test)
+# SOURCE_FILES += $(TESTS_FOLDER)/test_scenarios.c
+
 # Start-up code
 SOURCE_FILES += ./startup.c
 
-# Create list of object files with the same names of the sources
+# Create list of object files
 OBJS = $(SOURCE_FILES:%.c=%.o)
 
 # Remove path from object filename
@@ -121,11 +127,11 @@ OBJS_OUTPUT = $(OBJS_NOPATH:%.o=$(OUTPUT_DIR)/%.o)
 all: $(ELF)
 
 $(ELF): $(OBJS_OUTPUT) ./mps2_m3.ld Makefile
-	echo "\n\n--- Final linking ---\n"
+	@echo "\n\n--- Final linking ---\n"
 	$(LD) $(LDFLAGS) $(OBJS_OUTPUT) -o $(ELF)
 	$(SIZE) $(ELF)
 
-$(OUTPUT_DIR)/%.o : %.c  Makefile $(OUTPUT_DIR)
+$(OUTPUT_DIR)/%.o : %.c Makefile $(OUTPUT_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(OUTPUT_DIR):
@@ -139,10 +145,11 @@ clean:
 
 qemu_start:
 	qemu-system-arm -machine $(MACHINE) -cpu $(CPU) -kernel \
-	$(ELF) -monitor none -nographic -serial stdio
+		$(ELF) -monitor none -nographic -serial stdio
 
 qemu_debug:
 	qemu-system-arm -machine $(MACHINE) -cpu $(CPU) -kernel \
-	$(ELF) -monitor none -nographic -serial stdio $(QEMU_FLAGS_DBG)
+		$(ELF) -monitor none -nographic -serial stdio $(QEMU_FLAGS_DBG)
+
 gdb_start:
 	arm-none-eabi-gdb -ex "target remote localhost:1234" $(ELF)
