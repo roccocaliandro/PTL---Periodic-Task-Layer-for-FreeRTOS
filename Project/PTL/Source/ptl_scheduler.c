@@ -93,6 +93,10 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
     pxTaskList = PTL_GetTaskList(&uxTaskCount);
     char pcDebugBuf[64];
+    snprintf( pcDebugBuf, sizeof(pcDebugBuf), 
+              "[SCHEDULER] Supervisor Running at Priority %d\n", 
+              (int)PTL_SUPERVISOR_PRIORITY );
+
 
     UART_printf(pcDebugBuf);
 
@@ -113,41 +117,41 @@ static void prvPTL_SupervisorTask(void* pvParameters)
                 if (pxTask->xIsActive == pdTRUE)
                 {
                     switch (pxTask->xConfig.eOverrunPolicy)
-                    {
-                        case PTL_POLICY_SKIP:
-                            pxTask->ulOverrunSkips++;
-                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xNow);
-                            
-                            /* Advance deadline/release to next period without firing */
-                            pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-                            break;
+{
+    case PTL_POLICY_SKIP:
+        pxTask->ulOverrunSkips++;
 
-                        case PTL_POLICY_CATCH_UP:
-                            pxTask->ulDeadlineMisses++; 
-                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xNow);
+        /* Skip */
+        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_SKIP, xNow);
+        
+        pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+        break;
 
-                            /* Release effectively queues the next run */
-                            pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
-                            pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-                            
-                            /* Signal the task (buffered) */
-                            xTaskNotifyGive(pxTask->xTaskHandle);
-                            break;
+    case PTL_POLICY_CATCH_UP:
+        //pxTask->ulOverrunCatchUps++; 
 
-                        case PTL_POLICY_KILL:
-                             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xNow);
-                             
-                             /* Execute the Kill & Restart Sequence */
-                             prvApplyPolicy_Kill(pxTask);
+        /* Catch Up*/
+        PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_CATCHUP, xNow);
 
-                             /* Now Release the new job */
-                             pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
-                             pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
-                             pxTask->xIsActive = pdFALSE; 
-                             
-                             xTaskNotifyGive(pxTask->xTaskHandle);
-                            break;
-                    }
+        pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+        pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+        xTaskNotifyGive(pxTask->xTaskHandle);
+        break;
+
+    case PTL_POLICY_KILL:
+        //pxTask->ulOverrunKills++;
+         /* Kill */
+         PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_KILL, xNow);
+         
+         prvApplyPolicy_Kill(pxTask);
+
+         pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
+         pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
+         pxTask->xIsActive = pdFALSE; 
+         
+         xTaskNotifyGive(pxTask->xTaskHandle);
+        break;
+}
                 } else
                 {
                     /* Update current release timestamp for deadline checking */
