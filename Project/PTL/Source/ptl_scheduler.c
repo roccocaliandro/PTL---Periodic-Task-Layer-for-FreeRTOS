@@ -92,6 +92,13 @@ static void prvPTL_SupervisorTask(void* pvParameters)
     TickType_t xLastWakeTime = xTaskGetTickCount();
     const TickType_t xFrequency = 1;
 
+    /* Alignment at system start time */
+    TickType_t xSystemStartTime = xLastWakeTime;
+    for (UBaseType_t i = 0; i < uxTaskCount; i++)
+        {
+        pxTaskList[i].xNextReleaseTime = xSystemStartTime;
+        }
+
     snprintf( pcDebugBuf, sizeof(pcDebugBuf), 
               "[SCHEDULER] Supervisor Running at Priority %d\n", 
               (int)PTL_SUPERVISOR_PRIORITY );
@@ -135,7 +142,7 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
                             /* Catch Up*/
                             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_CATCHUP, xNow);
-
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
                             pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
                             pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
                             xTaskNotifyGive(pxTask->xTaskHandle);
@@ -145,7 +152,7 @@ static void prvPTL_SupervisorTask(void* pvParameters)
                             pxTask->ulOverrunKills++;
                             /* Kill */
                             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_OVERRUN_KILL, xNow);
-                            
+                            PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
                             prvApplyPolicy_Kill(pxTask);
 
                             pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
@@ -158,6 +165,7 @@ static void prvPTL_SupervisorTask(void* pvParameters)
                 } else
                 {
                     /* Release the task normally */
+                    PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_RELEASE, xNow);
                     pxTask->xCurrentReleaseTime = pxTask->xNextReleaseTime;
                     pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
                     xTaskNotifyGive(pxTask->xTaskHandle);

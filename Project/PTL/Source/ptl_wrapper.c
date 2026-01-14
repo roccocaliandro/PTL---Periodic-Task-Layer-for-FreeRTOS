@@ -208,9 +208,8 @@ BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
         pxTask->xDeadlineMissed     = pdFALSE;
         pxTask->ulJobsCompleted     = 0;
         pxTask->ulDeadlineMisses    = 0;
-        pxTask->ulOverrunCount      = 0;
         pxTask->ulOverrunKills      = 0;
-        pxTask->ulOverrunCatchups   = 0;
+        pxTask->ulOverrunCatchUps   = 0;
         
         /* Create FreeRTOS task */
         BaseType_t xResult = xTaskCreate(
@@ -279,7 +278,9 @@ void PTL_GetTaskStats(UBaseType_t uxTaskIndex, uint32_t* pulJobs,
     taskENTER_CRITICAL();
     if (pulJobs)     *pulJobs     = pxTask->ulJobsCompleted;
     if (pulMisses)   *pulMisses   = pxTask->ulDeadlineMisses;
-    if (pulOverruns) *pulOverruns = pxTask->ulOverrunCount;
+    if (pulOverruns) *pulOverruns = pxTask->ulOverrunSkips + 
+                                    pxTask->ulOverrunKills + 
+                                    pxTask->ulOverrunCatchUps;
     taskEXIT_CRITICAL();
 }
 
