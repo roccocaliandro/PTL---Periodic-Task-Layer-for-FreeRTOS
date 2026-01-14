@@ -210,6 +210,7 @@ BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
         pxTask->ulDeadlineMisses    = 0;
         pxTask->ulOverrunKills      = 0;
         pxTask->ulOverrunCatchUps   = 0;
+        pxTask->ulOverrunSkips      = 0;
         
         /* Create FreeRTOS task */
         BaseType_t xResult = xTaskCreate(
