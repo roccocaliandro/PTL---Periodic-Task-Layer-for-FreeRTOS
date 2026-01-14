@@ -24,13 +24,8 @@
  */
 
 /**
- * @file ptl_trace.h
- * @brief PTL Trace System
- * @author Member 3 (Group 38) - Gianmarco Fabbri
- *
- * Provides tick-level precision trace logging and statistics for the
- * Periodic Task Layer. Supports deadline monitoring, overrun detection,
- * and CPU utilization analysis.
+ * @file    ptl_trace.h
+ * @brief   PTL Trace System Header
  */
 
 #ifndef PTL_TRACE_H
