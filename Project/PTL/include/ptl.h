@@ -49,9 +49,9 @@ typedef struct {
     volatile BaseType_t     xDeadlineMissed;
     uint32_t                ulJobsCompleted;
     uint32_t                ulDeadlineMisses;
-    uint32_t                ulOverrunCount;
+    uint32_t                ulOverrunSkips;
     uint32_t                ulOverrunKills;
-    uint32_t                ulOverrunCatchups;
+    uint32_t                ulOverrunCatchUps;
 } PTL_TaskObj_t;
 
 // API (public)
