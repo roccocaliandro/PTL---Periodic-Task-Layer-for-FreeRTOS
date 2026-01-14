@@ -225,6 +225,62 @@ void PTL_GetTraceStatistics( PTL_TraceStats_t *pxStats )
 
 void PTL_PrintStatistics( void )
 {
+    PTL_TraceStats_t xStats;
+    char pcBuffer[ 128 ];
+
+    PTL_GetTraceStatistics( &xStats );
+
+    UART_printf( "\n====== PTL STATISTICS ======\n" );
+
+    snprintf( pcBuffer, sizeof( pcBuffer ), "Total Releases:     %u\n",
+              ( unsigned int ) xStats.ulTotalReleases );
+    UART_printf( pcBuffer );
+
+    snprintf( pcBuffer, sizeof( pcBuffer ), "Total Completions:  %u\n",
+              ( unsigned int ) xStats.ulTotalCompletions );
+    UART_printf( pcBuffer );
+
+    snprintf( pcBuffer, sizeof( pcBuffer ), "Deadline Misses:    %u\n",
+              ( unsigned int ) xStats.ulDeadlineMisses );
+    UART_printf( pcBuffer );
+
+    snprintf( pcBuffer, sizeof( pcBuffer ), "Overruns:           %u\n",
+              ( unsigned int ) xStats.ulOverrunCount );
+    UART_printf( pcBuffer );
+
+    snprintf( pcBuffer, sizeof( pcBuffer ), "Total Time:         %u ms\n",
+              ( unsigned int ) xStats.ulTotalTimeMs );
+    UART_printf( pcBuffer );
+
+    snprintf( pcBuffer, sizeof( pcBuffer ), "Idle Time:          %u ms\n",
+              ( unsigned int ) xStats.ulIdleTimeMs );
+    UART_printf( pcBuffer );
+
+    /* Convert float to integer percentage */
+    uint32_t ulCpuUtilPct = ( uint32_t )( xStats.fCPUUtilization * 100.0f );
+    snprintf( pcBuffer, sizeof( pcBuffer ), "CPU Utilization:    %u.%02u%%\n",
+              ( unsigned int )( ulCpuUtilPct / 100 ), 
+              ( unsigned int )( ulCpuUtilPct % 100 ) );
+    UART_printf( pcBuffer );
+
+    /* Calculate overhead and format entire message with snprintf */
+    uint32_t ulOverheadPct = 10000 - ulCpuUtilPct;
+    
+    if( ulOverheadPct <= 1000 ) /* 10.00% */
+    {
+        snprintf( pcBuffer, sizeof( pcBuffer ), "System Overhead:    %u.%02u%% [OK]\n",
+                  ( unsigned int )( ulOverheadPct / 100 ), 
+                  ( unsigned int )( ulOverheadPct % 100 ) );
+    }
+    else
+    {
+        snprintf( pcBuffer, sizeof( pcBuffer ), "System Overhead:    %u.%02u%% [FAIL - Required <=10%%]\n",
+                  ( unsigned int )( ulOverheadPct / 100 ), 
+                  ( unsigned int )( ulOverheadPct % 100 ) );
+    }
+    UART_printf( pcBuffer );
+
+    UART_printf( "============================\n\n" );
 }
 
 void vApplicationIdleHook( void )
