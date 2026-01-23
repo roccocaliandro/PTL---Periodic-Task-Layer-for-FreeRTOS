@@ -37,7 +37,8 @@ INCLUDE_DIRS += -I$(PTL_FOLDER)/include    # ← DECOMMENTARE
 VPATH += $(KERNEL_DIR) $(KERNEL_PORT_DIR) $(KERNEL_DIR)/portable/MemMang
 VPATH += $(PROJECT_FOLDER)
 VPATH += $(UTILS_FOLDER)
-VPATH += $(PTL_FOLDER)/source              # ← DECOMMENTARE (lowercase 'source')
+VPATH += $(PTL_FOLDER)/source              
+VPATH += $(TESTS_FOLDER)                   
 
 # Include paths. See INCLUDE_DIRS
 CFLAGS = $(INCLUDE_DIRS)
@@ -110,7 +111,7 @@ SOURCE_FILES += $(PTL_FOLDER)/source/ptl_wrapper.c
 SOURCE_FILES += $(PTL_FOLDER)/source/ptl_scheduler.c
 
 # Tests (← OPZIONALE - solo se vuoi compilare i test)
-# SOURCE_FILES += $(TESTS_FOLDER)/test_scenarios.c
+SOURCE_FILES += $(TESTS_FOLDER)/test_scenarios.c
 
 # Start-up code
 SOURCE_FILES += ./startup.c
