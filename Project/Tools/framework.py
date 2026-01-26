@@ -1,19 +1,58 @@
 """
-@file: config_gen.py
+@file: framework.py
 @brief: Configuration file generator for project tools.
 This script generates configuration files based on predefined templates
 and user inputs.
-@version: 1.1
-@date: 2024-06-15
+@version: 2.0
+@date: 2026-01-26
 @author: Member 4 (Davide)
 
 """
 import os
 import math
 
+# --- PREDEFINED TEST SCENARIOS ---
+# These must match the function names in your Project/Tests/test_scenarios.c
+TEST_SCENARIOS = [
+    {"name": "Force Deadline Miss",  "func": "Run_Scenario_DeadlineMiss"},
+    {"name": "Kill Policy Check",    "func": "Run_AutoCheck_Kill"},
+    {"name": "Catch-Up Policy Check","func": "Run_AutoCheck_CatchUp"}, # Ensure this exists in C if you select it
+]
 
 # ==========================================
-# 1. USER INPUT HANDLING
+# 1. INPUTS & MENUS
+# ==========================================
+def main_menu():
+    print("\n=======================================")
+    print("      PTL FRAMEWORK CONSOLE (Mem 4)    ")
+    print("=======================================")
+    print("1. [Configure] Define Custom Tasks")
+    print("2. [Verify]    Run Predefined Test Scenario")
+    
+    choice = input("Select Mode (1-2): ").strip()
+    return choice
+
+
+# ==========================================
+# 2. TEST SCENARIO SELECTION
+# ==========================================
+
+def select_test_scenario():
+    print("\n--- Available Test Scenarios ---")
+    for i, test in enumerate(TEST_SCENARIOS):
+        print(f"[{i+1}] {test['name']}")
+    
+    try:
+        sel = int(input("Select Test: ").strip()) - 1
+        if 0 <= sel < len(TEST_SCENARIOS):
+            return TEST_SCENARIOS[sel]
+    except ValueError:
+        pass
+    print("[ERROR] Invalid selection.")
+    return None
+
+# ==========================================
+# 3. USER INPUT HANDLING
 # ==========================================
 
 def get_user_inputs():
@@ -227,7 +266,7 @@ def perform_analysis(cfg):
 # ==========================================
 # 3. CODE GENERATOR
 # ==========================================
-def generate_c_code(cfg):
+def generate_custom_code(cfg):
     """
     Generates the main.c file compatible with Member 2's ptl.h.
     """
@@ -339,15 +378,58 @@ int main(void) {
         print(f"[ERROR] Could not write file: {e}")
 
 
+# --- GENERATOR B: Test Runner (NEW!) ---
+def generate_test_runner(test_scenario):
+    filename = "../main.c"
+    print(f"\n--- Generating Test Runner for: {test_scenario['name']} ---")
+    
+    c_code = f"""/* AUTO-GENERATED TEST RUNNER by config_gen.py */
+#include "uart.h"
+#include "FreeRTOS.h"
+#include "task.h"
+
+/* Import the test function from Tests/test_scenarios.c */
+extern void {test_scenario['func']}(void);
+
+int main(void) {{
+    /* 1. Init Hardware */
+    UART_init();
+    UART_printf("\\n=== TEST MODE: {test_scenario['name']} ===\\n");
+    
+    /* 2. Run the selected test scenario */
+    /* This function initializes PTL and starts the scheduler */
+    {test_scenario['func']}();
+    
+    /* 3. Safety Loop */
+    for(;;);
+    return 0;
+}}
+"""
+    try:
+        with open(filename, "w") as f:
+            f.write(c_code)
+        print(f"[SUCCESS] main.c updated to run '{test_scenario['func']}'.")
+        print(f"Now run 'make qemu_start' to see the test.")
+    except IOError as e:
+        print(f"[ERROR] Could not write file: {e}")
+
 # ==========================================
-# MAIN EXECUTION (Test Mode)
+# MAIN EXECUTION
 # ==========================================
 if __name__ == "__main__":
-    # 1. Get Input from User
-    user_config = get_user_inputs()
+    mode = main_menu()
     
-    # 2. Run Analysis & Simulation (No Code Gen)
-    perform_analysis(user_config)
-
-    # 3. Generate C Code File
-    generate_c_code(user_config)
+    if mode == '1':
+        # --- MODE 1: CUSTOM CONFIGURATION ---
+        user_config = get_user_inputs()
+        if perform_analysis(user_config):
+            generate_custom_code(user_config)
+            
+    elif mode == '2':
+        # --- MODE 2: PREDEFINED TEST ---
+        test = select_test_scenario()
+        if test:
+            generate_test_runner(test)
+            
+    else:
+        print("[ABORT] Invalid mode selected.")
