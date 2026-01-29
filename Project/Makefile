@@ -101,8 +101,10 @@ SOURCE_FILES += $(KERNEL_DIR)/queue.c
 SOURCE_FILES += $(KERNEL_DIR)/portable/MemMang/heap_4.c
 SOURCE_FILES += $(KERNEL_DIR)/portable/GCC/ARM_CM3/port.c
 
+ENTRY_POINT ?= $(PROJECT_FOLDER)/main.c
+
 # Project files
-SOURCE_FILES += $(PROJECT_FOLDER)/main.c
+SOURCE_FILES += $(ENTRY_POINT)
 SOURCE_FILES += $(UTILS_FOLDER)/uart.c
 
 # PTL files (← AGGIUNGERE QUESTE LINEE)
@@ -110,8 +112,6 @@ SOURCE_FILES += $(PTL_FOLDER)/source/ptl_trace.c
 SOURCE_FILES += $(PTL_FOLDER)/source/ptl_wrapper.c
 SOURCE_FILES += $(PTL_FOLDER)/source/ptl_scheduler.c
 
-# Tests (← OPZIONALE - solo se vuoi compilare i test)
-SOURCE_FILES += $(TESTS_FOLDER)/test_scenarios.c
 
 # Start-up code
 SOURCE_FILES += ./startup.c
@@ -154,3 +154,25 @@ qemu_debug:
 
 gdb_start:
 	arm-none-eabi-gdb -ex "target remote localhost:1234" $(ELF)
+
+# 3. "run_single_test" - MacOS/Linux Compatible
+#    Starts QEMU in background, sleeps 5s, kills it, then checks logs.
+run_single_test: cleanobj $(ELF)
+	@echo "   -> Compiling..."
+	@echo "   -> Running QEMU (Duration: 5s)..."
+	@# Run QEMU in background, save PID, sleep, then kill it
+	@qemu-system-arm -machine $(MACHINE) -cpu $(CPU) \
+		-kernel $(ELF) -monitor none -nographic -serial stdio \
+		> qemu_test.log 2>&1 & \
+		PID=$$!; \
+		sleep 5; \
+		kill $$PID > /dev/null 2>&1 || true
+	@# Check the log for the magic word
+	@if grep -q "\[PASS\]" qemu_test.log; then \
+		echo "   -> RESULT: PASSED ✅"; \
+	else \
+		echo "   -> RESULT: FAILED ❌"; \
+		echo "   -> DEBUG OUTPUT (First 20 lines):"; \
+		head -n 20 qemu_test.log; \
+		exit 1; \
+	fi
