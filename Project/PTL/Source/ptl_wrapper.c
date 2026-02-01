@@ -1,12 +1,41 @@
+/*
+ * FreeRTOS V202212.00
+ * Copyright (C) 2020 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * https://www.FreeRTOS.org
+ * https://github.com/FreeRTOS
+ *
+ */
+
+/**
+ * @file ptl_wrapper.c
+ * @brief PTL Task Wrapper and Initialization
+ * @author Member 2 (Group 38) - Rocco Caliandro
+ */
+
 #include "ptl.h"
 #include "ptl_trace.h"
 #include "ptl_events.h"
 #include "uart.h"
 #include <string.h>
 
-/*============================================================================
- * PRIVATE DATA
- *===========================================================================*/
 static PTL_TaskObj_t xTaskPool[PTL_MAX_TASKS];
 static UBaseType_t uxRegisteredTaskCount = 0;
 static BaseType_t xIsInitialized = pdFALSE;
@@ -16,14 +45,10 @@ static PTL_OverrunPolicy_t eGlobalPolicy = PTL_POLICY_SKIP;
 static volatile BaseType_t xTracingEnabled = pdFALSE;
 static UBaseType_t uxMaxTasksAllowed = 0;
 
-/*============================================================================
- * EXTERNAL 
- *===========================================================================*/
+/* Required for PTL_Start() */
 extern BaseType_t PTL_Scheduler_Start(void);
 
-/*============================================================================
- * HELPER: Integer to String
- *===========================================================================*/
+/* Convert uint32 to string without printf */
 static void prvUint32ToString(uint32_t num, char* buf)
 {
     char temp[12];
@@ -47,9 +72,10 @@ static void prvUint32ToString(uint32_t num, char* buf)
     buf[j] = '\0';
 }
 
-/*============================================================================
- * GENERIC TASK WRAPPER
- *===========================================================================*/
+/**
+ * Generic task wrapper.
+ * Waits for scheduler notification, runs user job, checks deadline.
+ */
 void PTL_GenericWrapper(void* pvParameters)
 {
     PTL_TaskObj_t* pxTask = (PTL_TaskObj_t*)pvParameters;
@@ -65,14 +91,10 @@ void PTL_GenericWrapper(void* pvParameters)
     
     for (;;)
     {
-        /*--------------------------------------------------------------------
-         * STEP 1: WAIT for notification from Member 1's scheduler
-         *-------------------------------------------------------------------*/
+        /* Wait for notification from scheduler */
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         
-        /*--------------------------------------------------------------------
-         * STEP 2: Mark ACTIVE, log start
-         *-------------------------------------------------------------------*/
+        /* Mark active, log start */
         pxTask->xIsActive = pdTRUE;
         TickType_t xJobStartTime = xTaskGetTickCount();
         
@@ -81,14 +103,10 @@ void PTL_GenericWrapper(void* pvParameters)
             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_START, xJobStartTime);
         }
         
-        /*--------------------------------------------------------------------
-         * STEP 3: EXECUTE user job body
-         *-------------------------------------------------------------------*/
+        /* Execute user job body */
         pxTask->xConfig.pvEntryFunction(pxTask->xConfig.pvParameters);
         
-        /*--------------------------------------------------------------------
-         * STEP 4: Record finish, log end
-         *-------------------------------------------------------------------*/
+        /* Record finish, log end */
         TickType_t xJobEndTime = xTaskGetTickCount();
         
         if (xTracingEnabled)
@@ -96,10 +114,7 @@ void PTL_GenericWrapper(void* pvParameters)
             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_COMPLETE, xJobEndTime);
         }
 
-        
-        /*--------------------------------------------------------------------
-         * STEP 5: CHECK DEADLINE (F_k > R_k + D)
-         *-------------------------------------------------------------------*/
+        /* Check deadline (F_k > R_k + D) */
         TickType_t xAbsoluteDeadline = pxTask->xCurrentReleaseTime + xEffectiveDeadline;
         
         if (xJobEndTime > xAbsoluteDeadline)
@@ -121,17 +136,16 @@ void PTL_GenericWrapper(void* pvParameters)
             pxTask->xDeadlineMissed = pdFALSE;
         }
         
-        /*--------------------------------------------------------------------
-         * STEP 6: Mark COMPLETE
-         *-------------------------------------------------------------------*/
+        /* Mark complete */
         pxTask->xIsActive = pdFALSE;
         pxTask->ulJobsCompleted++;
     }
 }
 
-/*============================================================================
- * PTL_Init
- *===========================================================================*/
+/**
+ * Initialize the PTL system.
+ * Validates config, creates FreeRTOS tasks with GenericWrapper.
+ */
 BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
                     const PTL_TaskConfig_t* pxTaskConfigs, 
                     UBaseType_t uxTaskCount)
@@ -240,9 +254,10 @@ BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
     return pdPASS;
 }
 
-/*============================================================================
- * PTL_Start
- *===========================================================================*/
+/**
+ * Start the PTL scheduler.
+ * Called after PTL_Init(), starts the supervisor and FreeRTOS scheduler.
+ */
 BaseType_t PTL_Start(void)
 {
     if (xIsInitialized != pdTRUE)
@@ -255,9 +270,6 @@ BaseType_t PTL_Start(void)
     return PTL_Scheduler_Start();
 }
 
-/*============================================================================
- * UTILITY FUNCTIONS
- *===========================================================================*/
 BaseType_t PTL_IsTracingEnabled(void)
 {
     return xTracingEnabled;
@@ -265,6 +277,23 @@ BaseType_t PTL_IsTracingEnabled(void)
 
 PTL_OverrunPolicy_t PTL_GetPolicy(void)
 {
+    return eGlobalPolicy;
+}
+
+PTL_OverrunPolicy_t PTL_GetEffectivePolicy(const PTL_TaskObj_t* pxTask)
+{
+    if (pxTask == NULL)
+    {
+        return eGlobalPolicy;
+    }
+    
+    /* If per-task policy is set (not USE_GLOBAL), use it */
+    if (pxTask->xConfig.eOverrunPolicy != PTL_POLICY_USE_GLOBAL)
+    {
+        return pxTask->xConfig.eOverrunPolicy;
+    }
+    
+    /* Otherwise fall back to global policy */
     return eGlobalPolicy;
 }
 
