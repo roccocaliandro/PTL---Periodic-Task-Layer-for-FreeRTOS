@@ -197,3 +197,9 @@ tests:
 	@echo "\n========================================"
 	@echo "   ✅ ALL TESTS PASSED SUCCESSFULLY      "
 	@echo "========================================"
+
+
+# ----PYTHON FRAMEWORK -----
+.PHONY: generate_config
+generate_config:
+	@python3 ./Tools/framework.py
