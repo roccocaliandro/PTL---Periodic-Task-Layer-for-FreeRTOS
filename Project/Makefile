@@ -155,7 +155,7 @@ qemu_debug:
 gdb_start:
 	arm-none-eabi-gdb -ex "target remote localhost:1234" $(ELF)
 
-# 3. "run_single_test" - MacOS/Linux Compatible
+#   "run_single_test" - MacOS/Linux Compatible
 #    Starts QEMU in background, sleeps 5s, kills it, then checks logs.
 run_single_test: cleanobj $(ELF)
 	@echo "   -> Compiling..."
@@ -176,3 +176,24 @@ run_single_test: cleanobj $(ELF)
 		head -n 20 qemu_test.log; \
 		exit 1; \
 	fi
+
+# Gather all test files in Tests/ folder
+TEST_FILES := $(wildcard $(TESTS_FOLDER)/*.c)
+
+.PHONY: tests
+
+#   "make tests" - The Master Command
+#    Loops through every file found in Tests/ and runs it.
+tests:
+	@echo "\n========================================"
+	@echo "   STARTING AUTOMATED REGRESSION SUITE   "
+	@echo "========================================"
+	@for test in $(TEST_FILES); do \
+		echo "\n----------------------------------------"; \
+		echo "[TESTING] $$test"; \
+		echo "----------------------------------------"; \
+		$(MAKE) run_single_test ENTRY_POINT=$$test || exit 1; \
+	done
+	@echo "\n========================================"
+	@echo "   ✅ ALL TESTS PASSED SUCCESSFULLY      "
+	@echo "========================================"
