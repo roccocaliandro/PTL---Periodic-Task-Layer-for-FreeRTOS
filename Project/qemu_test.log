@@ -1,0 +1,19 @@
+
+=== TEST: MAX CAPACITY (PRIME PERIODS) ===
+[PTL] Initializing 7 tasks...
+[PTL] Created: T1
+[PTL] Created: T2
+[PTL] Created: T3
+[PTL] Created: T4
+[PTL] Created: T5
+[PTL] Created: T6
+[PTL] Created: Ck
+[PTL] Init complete
+[PTL] Starting dispatcher...
+[SCHEDULER] Creating Supervisor Task...
+[SCHEDULER] Supervisor Running at Priority 8
+
+=== MAX LOAD REPORT ===
+Total Task Executions: 96
+[PASS] System handled Max Task Count successfully.
+qemu-system-arm: terminating on signal 15 from pid 88554 (<unknown process>)
