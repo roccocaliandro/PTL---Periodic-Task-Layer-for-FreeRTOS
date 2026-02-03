@@ -128,7 +128,7 @@ static void prvPTL_SupervisorTask(void* pvParameters)
                 taskEXIT_CRITICAL();
                 if (xTaskIsStillRunning == pdTRUE)
                 {
-                    switch (PTL_GetPolicy())
+                    switch (PTL_GetEffectivePolicy(pxTask))
                     {
                         case PTL_POLICY_SKIP:
                             pxTask->ulOverrunSkips++;
