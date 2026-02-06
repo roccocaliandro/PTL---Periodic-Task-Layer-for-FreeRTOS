@@ -104,6 +104,9 @@ void PTL_GenericWrapper(void* pvParameters)
         }
         
         /* Execute user job body */
+        UART_printf("[PTL] Executing: ");
+        UART_printf(pxTask->xConfig.pcName);
+        UART_printf("\n");
         pxTask->xConfig.pvEntryFunction(pxTask->xConfig.pvParameters);
         
         /* Record finish, log end */
