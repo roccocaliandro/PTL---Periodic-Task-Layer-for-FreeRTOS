@@ -74,20 +74,15 @@ static void prvUint32ToString(uint32_t num, char* buf)
 
 /**
  * Generic task wrapper.
- * Waits for scheduler notification, runs user job, checks deadline.
+ * Waits for scheduler notification, runs user job.
  */
 void PTL_GenericWrapper(void* pvParameters)
 {
     PTL_TaskObj_t* pxTask = (PTL_TaskObj_t*)pvParameters;
-    TickType_t xEffectiveDeadline;
     
     configASSERT(pxTask != NULL);
     configASSERT(pxTask->xConfig.pvEntryFunction != NULL);
     
-    /* Effective deadline: if D=0, use T */
-    xEffectiveDeadline = (pxTask->xConfig.xDeadline > 0) ? 
-                          pxTask->xConfig.xDeadline : 
-                          pxTask->xConfig.xPeriod;
     
     for (;;)
     {
@@ -117,24 +112,7 @@ void PTL_GenericWrapper(void* pvParameters)
             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_COMPLETE, xJobEndTime);
         }
 
-        /* Check deadline (F_k > R_k + D) */
-        TickType_t xAbsoluteDeadline = pxTask->xCurrentReleaseTime + xEffectiveDeadline;
-        
-        if (xJobEndTime > xAbsoluteDeadline)
-        {
-            pxTask->xDeadlineMissed = pdTRUE;
-            pxTask->ulDeadlineMisses++;
-            
-            if (xTracingEnabled)
-            {
-                PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xJobEndTime);
-            }
-            
-        }
-        else
-        {
-            pxTask->xDeadlineMissed = pdFALSE;
-        }
+    
         
         /* Mark complete */
         pxTask->xIsActive = pdFALSE;

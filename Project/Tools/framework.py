@@ -197,13 +197,16 @@ def generate_code(cfg):
 #include "ptl.h"
 #include "ptl_trace.h"
 #include "uart.h"
+#include "burner.h"
 
 /* --- CALIBRATED CPU BURNER --- */
-/* Simple loop to waste time. 1ms ~ 1000 loops in this config */
+/* * Calibrated for QEMU.
+ * 250,000 loops approximates 1ms of execution time.
+ */
 void Burn(int ms) {{
     volatile int i, j;
     for(i=0; i<ms; i++) {{
-        for(j=0; j<1000; j++) {{ __asm("nop"); }}
+        for(j=0; j<250000; j++) {{ __asm("nop"); }}
     }}
 }}
 
@@ -226,22 +229,30 @@ void Job_{t['name']}(void *p) {{
 int main(void) {{
     UART_init();
     UART_printf("\\n=== AUTO-GENERATED CONFIGURATION ===\\n");
-    UART_printf("Policy: {cfg['policy']}\\n");
+    UART_printf("Global Policy: {cfg['policy']}\\n");
 
     static PTL_TaskConfig_t t[] = {{"""
     
     for t in cfg['tasks']:
         c_code += f"""
-        {{ "{t['name']}", pdMS_TO_TICKS({t['period']}), pdMS_TO_TICKS({t['deadline']}), {t['priority']}, 256, Job_{t['name']}, NULL }},"""
+        /* {t['name']}: {t['policy']} */
+        {{ "{t['name']}", pdMS_TO_TICKS({t['period']}), pdMS_TO_TICKS({t['deadline']}), {t['priority']}, 256, Job_{t['name']}, NULL, {t['policy']} }},"""
     
     c_code += f"""
     }};
 
     static PTL_GlobalConfig_t c = {{ {cfg['policy']}, pdTRUE, {len(cfg['tasks'])} }};
 
-    PTL_Init(&c, t, {len(cfg['tasks'])});
-    PTL_Start();
-    return 0;
+    if (PTL_Init(&c, t, {len(cfg['tasks'])}) == pdPASS) {{
+        PTL_Start();
+    }} else {{
+        UART_printf("[FATAL] PTL Init Failed!\\n");
+    }}
+    
+    /* SAFETY LOOP: Should never reach here unless scheduler fails */
+    for(;;) {{}}
+    
+    return 0; /* Unreachable, but keeps compiler happy */
 }}
 """
 

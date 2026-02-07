@@ -34,6 +34,7 @@
 #include "ptl_trace.h"
 #include "ptl_events.h"
 #include "uart.h"
+#include "burner.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -91,6 +92,11 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
     pxTaskList = PTL_GetTaskList(&uxTaskCount);
     /* Initialize timing with current tick */
+    /* This pauses the Supervisor for ~100ms to calculate CPU speed. */
+    UART_printf("[SCHEDULER] Calibrating System Timer...\n");
+    Burn_Calibrate();
+    UART_printf("[SCHEDULER] System Calibrated.\n");
+
     TickType_t xLastWakeTime = xTaskGetTickCount();
     const TickType_t xSupervisorPeriod = pdMS_TO_TICKS( 1 );
 
@@ -118,6 +124,22 @@ static void prvPTL_SupervisorTask(void* pvParameters)
         {
             PTL_TaskObj_t* pxTask = &pxTaskList[i];
 
+            TickType_t xDeadlineAbs = pxTask->xCurrentReleaseTime + pxTask->xConfig.xDeadline;
+
+            /* * Check if time is up, task is still running, and we haven't logged it yet */
+            if ( (xNow >= xDeadlineAbs) && 
+                 (pxTask->xIsActive == pdTRUE) && 
+                 (pxTask->xDeadlineMissed == pdFALSE) )
+            {
+                /* 1. Update the counter (So the test passes) */
+                pxTask->ulDeadlineMisses++;
+
+                pxTask->xDeadlineMissed = pdTRUE; /* Mark as missed to avoid multiple counts for same deadline */
+
+                /* 2. Log the event (For the trace) */
+                PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS, xNow);
+            }
+
             /* Check if it's time to release this task */
             if (xNow >= pxTask->xNextReleaseTime)
             {
@@ -126,6 +148,10 @@ static void prvPTL_SupervisorTask(void* pvParameters)
                 taskENTER_CRITICAL();
                 xTaskIsStillRunning = pxTask->xIsActive;
                 taskEXIT_CRITICAL();
+
+                /* Reset the deadline flag for the NEXT job */
+                pxTask->xDeadlineMissed = pdFALSE;
+
                 if (xTaskIsStillRunning == pdTRUE)
                 {
                     switch (PTL_GetEffectivePolicy(pxTask))
@@ -161,6 +187,9 @@ static void prvPTL_SupervisorTask(void* pvParameters)
                             pxTask->xNextReleaseTime += pxTask->xConfig.xPeriod;
                             
                             xTaskNotifyGive(pxTask->xTaskHandle);
+                            break;
+                        default:
+                            /* Should not happen, but just in case, release normally */
                             break;
                     }
                 } else
