@@ -199,16 +199,6 @@ def generate_code(cfg):
 #include "uart.h"
 #include "burner.h"
 
-/* --- CALIBRATED CPU BURNER --- */
-/* * Calibrated for QEMU.
- * 250,000 loops approximates 1ms of execution time.
- */
-void Burn(int ms) {{
-    volatile int i, j;
-    for(i=0; i<ms; i++) {{
-        for(j=0; j<250000; j++) {{ __asm("nop"); }}
-    }}
-}}
 
 /* --- JOB FUNCTIONS --- */
 """
@@ -272,8 +262,9 @@ def run_simulation():
     if choice != 'y':
         return
 
-    # Command: make run_single_test ENTRY_POINT=main_gen.c
-    cmd = ["make", "run_single_test", "ENTRY_POINT=main_gen.c"]
+    # 1. Build the ELF using the new entry point
+    # 2. Start QEMU
+    cmd = ["make", "all", "qemu_start", "ENTRY_POINT=main_gen.c"]
     
     try:
         # Run make from the Project root
