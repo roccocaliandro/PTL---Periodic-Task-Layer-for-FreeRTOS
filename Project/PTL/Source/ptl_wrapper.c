@@ -27,7 +27,14 @@
 /**
  * @file ptl_wrapper.c
  * @brief PTL Task Wrapper and Initialization
- * @author Member 2 (Group 38) - Rocco Caliandro
+ *
+ * This file implements the core PTL functionality including:
+ * - Generic task wrapper for periodic job execution
+ * - System initialization and configuration validation
+ * - Runtime state management and statistics collection
+ * - Policy resolution for overrun handling
+ *
+ * @author  Member 2 (Group 38) - Rocco Caliandro
  */
 
 #include "ptl.h"
@@ -48,7 +55,15 @@ static UBaseType_t uxMaxTasksAllowed = 0;
 /* Required for PTL_Start() */
 extern BaseType_t PTL_Scheduler_Start(void);
 
-/* Convert uint32 to string without printf */
+/**
+ * @brief Converts a uint32_t value to string.
+ *
+ * This helper function converts an unsigned 32-bit integer to its decimal
+ * string representation without using printf (to minimize dependencies).
+ *
+ * @param[in]  num  The unsigned integer value to convert.
+ * @param[out] buf  Pointer to the output buffer (must be at least 12 bytes).
+ */
 static void prvUint32ToString(uint32_t num, char* buf)
 {
     char temp[12];
@@ -56,7 +71,7 @@ static void prvUint32ToString(uint32_t num, char* buf)
     
     if (num == 0) {
         buf[0] = '0';
-        buf[1] = '\0';
+        buf[1] = '\0'; /* null-terminated */
         return;
     }
     
@@ -73,8 +88,17 @@ static void prvUint32ToString(uint32_t num, char* buf)
 }
 
 /**
- * Generic task wrapper.
- * Waits for scheduler notification, runs user job.
+ * @brief Generic wrapper function for all PTL periodic tasks.
+ *
+ * This function implements the typical infinite loop pattern required by FreeRTOS tasks.
+ * It waits for a notification from the supervisor, executes the user-defined
+ * job body, logs start/complete events if tracing is enabled, and tracks
+ * job completion statistics.
+ *
+ * @param[in] pvParameters Pointer to the PTL_TaskObj_t structure for this task.
+ *
+ * @note This function never returns (infinite loop).
+ * @note The user's job body function is called once per period.
  */
 void PTL_GenericWrapper(void* pvParameters)
 {
@@ -112,7 +136,21 @@ void PTL_GenericWrapper(void* pvParameters)
             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_COMPLETE, xJobEndTime);
         }
 
-    
+         /* Check deadline: F_k > R_k + D → DEADLINE_MISS */
+        TickType_t xAbsoluteDeadline = pxTask->xCurrentReleaseTime + 
+                                       pxTask->xConfig.xDeadline;
+
+        if (xJobEndTime > xAbsoluteDeadline)
+        {
+            pxTask->xDeadlineMissed = pdTRUE;
+            pxTask->ulDeadlineMisses++;
+
+            if (xTracingEnabled)
+            {
+                PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS,
+                             xJobEndTime);
+            }
+        }
         
         /* Mark complete */
         pxTask->xIsActive = pdFALSE;
@@ -121,8 +159,21 @@ void PTL_GenericWrapper(void* pvParameters)
 }
 
 /**
- * Initialize the PTL system.
- * Validates config, creates FreeRTOS tasks with GenericWrapper.
+ * @brief Initializes the Periodic Task Layer (PTL) system.
+ *
+ * This function validates the provided configuration, stores global settings,
+ * initializes the trace system if enabled, and creates FreeRTOS tasks for
+ * each periodic task using the generic wrapper.
+ *
+ * @param[in] pxGlobalConfig  Pointer to the global PTL configuration structure.
+ * @param[in] pxTaskConfigs   Array of per-task configuration structures.
+ * @param[in] uxTaskCount     Number of tasks in the pxTaskConfigs array.
+ *
+ * @return pdPASS if initialization succeeded, pdFAIL otherwise.
+ *
+ * @note Must be called before PTL_Start().
+ * @note If a task's deadline is set to 0, it defaults to the period value.
+ * @note This function can only be called once; subsequent calls will fail.
  */
 BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
                     const PTL_TaskConfig_t* pxTaskConfigs, 
@@ -233,8 +284,17 @@ BaseType_t PTL_Init(const PTL_GlobalConfig_t* pxGlobalConfig,
 }
 
 /**
- * Start the PTL scheduler.
- * Called after PTL_Init(), starts the supervisor and FreeRTOS scheduler.
+ * @brief Starts the PTL scheduler and begins periodic task execution.
+ *
+ * This function starts the supervisor task which manages job releases,
+ * deadline checks, and overrun handling. It must be called after a
+ * successful PTL_Init() call.
+ *
+ * @return pdPASS if the scheduler started successfully, pdFAIL otherwise.
+ *
+ * @note This function starts the FreeRTOS scheduler and does not return
+ *       under normal operation.
+ * @note PTL_Init() must be called successfully before calling this function.
  */
 BaseType_t PTL_Start(void)
 {
@@ -248,16 +308,37 @@ BaseType_t PTL_Start(void)
     return PTL_Scheduler_Start();
 }
 
+/**
+ * @brief Checks if the PTL trace system is enabled.
+ *
+ * @return pdTRUE if tracing is enabled, pdFALSE otherwise.
+ */
 BaseType_t PTL_IsTracingEnabled(void)
 {
     return xTracingEnabled;
 }
 
+/**
+ * @brief Gets the global overrun policy.
+ *
+ * @return The global PTL_OverrunPolicy_t value configured during PTL_Init().
+ */
 PTL_OverrunPolicy_t PTL_GetPolicy(void)
 {
     return eGlobalPolicy;
 }
 
+/**
+ * @brief Gets the effective overrun policy for a specific task.
+ *
+ * Returns the per-task policy if explicitly set, otherwise falls back
+ * to the global policy.
+ *
+ * @param[in] pxTask Pointer to the task object to query.
+ *
+ * @return The effective PTL_OverrunPolicy_t for the specified task.
+ *         Returns the global policy if pxTask is NULL.
+ */
 PTL_OverrunPolicy_t PTL_GetEffectivePolicy(const PTL_TaskObj_t* pxTask)
 {
     if (pxTask == NULL)
@@ -265,36 +346,80 @@ PTL_OverrunPolicy_t PTL_GetEffectivePolicy(const PTL_TaskObj_t* pxTask)
         return eGlobalPolicy;
     }
     
-    /* If per-task policy is set (not USE_GLOBAL), use it */
+    /* If per-task policy is set (not USE_GLOBAL), use it. */
     if (pxTask->xConfig.eOverrunPolicy != PTL_POLICY_USE_GLOBAL)
     {
         return pxTask->xConfig.eOverrunPolicy;
     }
     
-    /* Otherwise fall back to global policy */
+    /* Otherwise fall back to global policy. */
     return eGlobalPolicy;
 }
 
+/**
+ * @brief Retrieves runtime statistics for a specific periodic task.
+ *
+ * This function provides thread-safe access to task execution statistics
+ * including completed jobs, deadline misses, and total overruns.
+ *
+ * @param[in]  uxTaskIndex Index of the task (0 to registered count - 1).
+ * @param[out] pulJobs     Pointer to store total completed jobs (can be NULL).
+ * @param[out] pulMisses   Pointer to store total deadline misses (can be NULL).
+ * @param[out] pulOverruns Pointer to store total overruns (can be NULL).
+ *
+ * @note This function uses critical sections for thread safety.
+ * @note If uxTaskIndex is out of range, the function returns without action.
+ */
 void PTL_GetTaskStats(UBaseType_t uxTaskIndex, uint32_t* pulJobs, 
                       uint32_t* pulMisses, uint32_t* pulOverruns)
 {
     if (uxTaskIndex >= uxRegisteredTaskCount)
+    {
         return;
+    }
     
     PTL_TaskObj_t* pxTask = &xTaskPool[uxTaskIndex];
     
     taskENTER_CRITICAL();
-    if (pulJobs)     *pulJobs     = pxTask->ulJobsCompleted;
-    if (pulMisses)   *pulMisses   = pxTask->ulDeadlineMisses;
-    if (pulOverruns) *pulOverruns = pxTask->ulOverrunSkips + 
-                                    pxTask->ulOverrunKills + 
-                                    pxTask->ulOverrunCatchUps;
+    {
+        if (pulJobs != NULL)
+        {
+            *pulJobs = pxTask->ulJobsCompleted;
+        }
+        if (pulMisses != NULL)
+        {
+            *pulMisses = pxTask->ulDeadlineMisses;
+        }
+        if (pulOverruns != NULL)
+        {
+            *pulOverruns = pxTask->ulOverrunSkips + 
+                           pxTask->ulOverrunKills + 
+                           pxTask->ulOverrunCatchUps;
+        }
+    }
     taskEXIT_CRITICAL();
 }
 
+/**
+ * @brief Gets a pointer to the internal task pool array.
+ *
+ * This function provides direct access to the PTL task pool for
+ * advanced monitoring or debugging purposes.
+ *
+ * @param[out] puxCount Pointer to store the number of registered tasks
+ *                      (can be NULL if count is not needed).
+ *
+ * @return Pointer to the first element of the task pool array.
+ *
+ * @warning The returned pointer provides direct access to internal state.
+ *          Modifications should be avoided unless absolutely necessary.
+ */
 PTL_TaskObj_t* PTL_GetTaskList(UBaseType_t* puxCount)
 {
     if (puxCount != NULL)
+    {
         *puxCount = uxRegisteredTaskCount;
+    }
+    
     return xTaskPool;
 }
