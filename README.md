@@ -125,8 +125,6 @@ makerun_single_testENTRY_POINT=Tests/test_policy_kill_trace.c
 group38/
 ├── README.md                 # This file
 ├── .gitignore                # Git ignore rules
-├── Project-Assignment-2026.md # Assignment specification
-├── WorkSplit.rtf             # Team task distribution
 │
 ├── FreeRTOS/                 # FreeRTOS kernel (unmodified)
 │   ├── include/
