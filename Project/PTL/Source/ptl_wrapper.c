@@ -136,7 +136,21 @@ void PTL_GenericWrapper(void* pvParameters)
             PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_COMPLETE, xJobEndTime);
         }
 
-    
+         /* Check deadline: F_k > R_k + D → DEADLINE_MISS */
+        TickType_t xAbsoluteDeadline = pxTask->xCurrentReleaseTime + 
+                                       pxTask->xConfig.xDeadline;
+
+        if (xJobEndTime > xAbsoluteDeadline)
+        {
+            pxTask->xDeadlineMissed = pdTRUE;
+            pxTask->ulDeadlineMisses++;
+
+            if (xTracingEnabled)
+            {
+                PTL_LogEvent(pxTask->xConfig.pcName, PTL_EVENT_DEADLINE_MISS,
+                             xJobEndTime);
+            }
+        }
         
         /* Mark complete */
         pxTask->xIsActive = pdFALSE;
