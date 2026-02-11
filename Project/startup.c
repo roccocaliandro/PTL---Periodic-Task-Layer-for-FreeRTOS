@@ -25,6 +25,7 @@
  */
 
 #include "uart.h"
+#include <stdint.h>
 
 /* FreeRTOS interrupt handlers. */
 extern void vPortSVCHandler( void );
