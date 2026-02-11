@@ -27,7 +27,12 @@
 /**
  * @file ptl.h
  * @brief PTL Core Definitions and API
- * @author Member 2 (Group 38) - Rocco Caliandro
+ *
+ * This file defines the public interface for the Periodic Task Layer (PTL),
+ * including configuration structures, task object definitions, and the API
+ * for initializing, starting, and monitoring periodic tasks.
+ *
+ * @author  Member 2 (Group 38) - Rocco Caliandro
  */
 
 #ifndef PTL_H
