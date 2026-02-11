@@ -40,11 +40,11 @@ def get_user_config():
     config['policy'] = global_policy
 
     # --- 2. TASK DEFINITIONS ---
-    print("\n[Define Tasks] (Type 'done' as name to finish)")
+    print("\n[Define Tasks] Max Num of Tasks: 8 (Type 'done' as name to finish)")
     tasks = []
     idx = 1
     
-    while True:
+    while idx <= 8:
         print(f"\n    --- Task #{idx} ---")
         name = input("    Name: ").strip()
         
@@ -65,7 +65,7 @@ def get_user_config():
             
             # Priority (Standard 1-5)
             prio_in = input(f"    Priority (1-5): ").strip()
-            prio = int(prio_in) if prio_in else 1
+            prio = int(prio_in) if prio_in in ['1','2','3','4','5'] else 1
 
             # --- POLICY SELECTION (Per-Task) ---
             print(f"    Policy (1=SKIP, 2=KILL, 3=CATCH_UP)")
@@ -272,9 +272,14 @@ def run_simulation():
     except subprocess.CalledProcessError:
         print("\n[ERROR] Simulation failed or crashed.")
         subprocess.run({"make","clean"})
+        #remove generated file to avoid confusion
+        if os.path.exists(GENERATED_FILE):
+            os.remove(GENERATED_FILE)
     except KeyboardInterrupt:
         print("\n[STOP] Simulation aborted by user.")
         subprocess.run({"make","clean"})
+        if os.path.exists(GENERATED_FILE):
+            os.remove(GENERATED_FILE)
 
 
 # ==========================================
