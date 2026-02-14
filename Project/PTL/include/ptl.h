@@ -75,6 +75,7 @@ typedef struct {
     const char*             pcName;             /* Human-readable task name */
     TickType_t              xPeriod;            /* Period T in ticks */
     TickType_t              xDeadline;          /* Relative deadline D (0 = use period) */
+    TickType_t              xPhase;             /* Phase offset φ in ticks (0 = start at t₀) */
     UBaseType_t             uxPriority;         /* FreeRTOS priority */
     configSTACK_DEPTH_TYPE  usStackDepth;       /* Stack size in words */
     void                    (*pvEntryFunction)(void*);  /* User's job body */

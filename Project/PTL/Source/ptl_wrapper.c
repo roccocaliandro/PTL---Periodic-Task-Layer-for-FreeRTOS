@@ -140,7 +140,8 @@ void PTL_GenericWrapper(void* pvParameters)
         TickType_t xAbsoluteDeadline = pxTask->xCurrentReleaseTime + 
                                        pxTask->xConfig.xDeadline;
 
-        if (xJobEndTime > xAbsoluteDeadline)
+        if ( (xJobEndTime > xAbsoluteDeadline) &&
+             (pxTask->xDeadlineMissed == pdFALSE) )
         {
             pxTask->xDeadlineMissed = pdTRUE;
             pxTask->ulDeadlineMisses++;
