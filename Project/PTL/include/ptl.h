@@ -72,14 +72,15 @@ typedef struct {
  * @brief Per-task configuration provided by user.
  */
 typedef struct {
-    const char*             pcName;             /* Human-readable task name */
-    TickType_t              xPeriod;            /* Period T in ticks */
+    const char*             pcName;             /* Task name */
+    TickType_t              xPeriod;            /* Period T (in ticks) */
     TickType_t              xDeadline;          /* Relative deadline D (0 = use period) */
+    TickType_t              xPhase;             /* Phase offset φ in ticks (0 = start at t₀) */
     UBaseType_t             uxPriority;         /* FreeRTOS priority */
-    configSTACK_DEPTH_TYPE  usStackDepth;       /* Stack size in words */
-    void                    (*pvEntryFunction)(void*);  /* User's job body */
-    void*                   pvParameters;       /* Argument passed to entry */
-    PTL_OverrunPolicy_t     eOverrunPolicy;     /* Per-task policy (PTL_POLICY_USE_GLOBAL = use global) */
+    configSTACK_DEPTH_TYPE  usStackDepth;       /* Stack size (in words) */
+    void                    (*pvEntryFunction)(void*);  /* User job body */
+    void*                   pvParameters;       /* Argument (passed to entry) */
+    PTL_OverrunPolicy_t     eOverrunPolicy;     /* Per-task policy (PTL_POLICY_USE_GLOBAL) */
 } PTL_TaskConfig_t;
 
 /**
