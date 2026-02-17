@@ -19,8 +19,6 @@ PTL adds native support for **periodicity**, **deadlines**, and **overrun handli
 
 The design prioritizes **minimal kernel intrusion** for easy portability to different FreeRTOS ports.
 
----
-
 ## Architecture
 
 ```
@@ -51,34 +49,35 @@ The design prioritizes **minimal kernel intrusion** for easy portability to diff
 ---
 
 ## Prerequisites
--**ARM GCC Toolchain**: `arm-none-eabi-gcc`
--**QEMU**: For Cortex-M3 emulation (`qemu-system-arm`)
--**Make**: Build automation
--**Python 3** (optional): For configuration generator
+- **ARM GCC Toolchain**: `arm-none-eabi-gcc`
+- **QEMU**: For Cortex-M3 emulation (`qemu-system-arm`)
+- **Make**: Build automation
+- **Python 3** (optional): For configuration generator
+
 #### macOS Installation
 ```bash
-brewinstallarm-none-eabi-gccqemu
+brew install arm-none-eabi-gccqemu
 ```
 #### Ubuntu/Debian Installation
 ```bash
-sudoaptinstallgcc-arm-none-eabiqemu-system-arm
+sudo apt install gcc-arm-none-eabiqemu-system-arm
 ```
 ### Building
 ```bash
-cdProject
-makecleanall
+cd Project
+make clean all
 ```
 ### Running on QEMU
 ```bash
-makeqemu_start
+make qemu_start
 ```
 To run with GDB debugging enabled:
 ```bash
 # Terminal 1: Start QEMU with debug server
-makeqemu_debug
+make qemu_debug
 
 # Terminal 2: Connect GDB
-makegdb_start
+make gdb_start
 ```
 
 ### Quick Demo
@@ -91,14 +90,12 @@ The default `main.c` demonstrates:
 
 3. **Logger task**: Runs late → SKIP policy allows completion, skips next release
 
----
-
 ## Testing
 
 ### Running All Tests
 
 ```bash
-maketests
+make tests
 ```
 This executes the automated regression suite:
 | Test                          | Description                                        |
@@ -114,24 +111,22 @@ This executes the automated regression suite:
 ### Running a Single Test
 
 ```bash
-makerun_single_testENTRY_POINT=Tests/test_policy_kill_trace.c
+make run_single_test ENTRY_POINT=Tests/test_policy_kill_trace.c
 ```
-
----
 
 ## Project Structure
 
 ```
 group38/
-├── README.md                 # This file
+├── README.md
 ├── .gitignore                # Git ignore rules
 │
-├── FreeRTOS/                 # FreeRTOS kernel (unmodified)
+├── FreeRTOS/                 # FreeRTOS kernel
 │   ├── include/
 │   ├── portable/
 │   └── *.c
 │
-└── Project/                  # Our implementation
+└── Project/
     ├── FreeRTOSConfig.h      # FreeRTOS configuration + trace hooks
     ├── main.c                # Demo application
     ├── Makefile              # Build system
@@ -159,8 +154,6 @@ group38/
         └── framework.py      # Config generator
 ```
 
----
-
 ## Authors
 | Name | PoliTo Email |
 |---|---|
@@ -168,4 +161,7 @@ group38/
 | **Rocco Caliandro**  | s359509@studenti.polito.it |
 | **Gianmarco Fabbri** | s361504@studenti.polito.it |
 | **Davide Rossi** | s359504@studenti.polito.it |
+
+---
+
 ### Group 38 - Real-Time Systems Project 2025/2026

@@ -30,6 +30,10 @@ build/
 bin/
 Debug/
 Release/
+Output/
+
+# --- Test Logs ---
+qemu_test.log
 
 # --- IDE & Editor Settings (Optional but recommended) ---
 .vscode/
