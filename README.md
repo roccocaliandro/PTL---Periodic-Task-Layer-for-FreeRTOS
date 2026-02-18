@@ -134,6 +134,7 @@ group38/
     ├── mps2_m3.ld            # Linker script
     │
     ├── PTL/                  # Periodic Task Layer
+    │   ├── TIMING_MODEL.md   # Temporal guarantees and task scheduling analysis
     │   ├── include/
     │   │   ├── ptl.h         # Core API
     │   │   ├── ptl_events.h  # Event types
