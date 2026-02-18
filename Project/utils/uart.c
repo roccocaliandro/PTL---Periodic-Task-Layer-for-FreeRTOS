@@ -58,7 +58,9 @@
 /*-----------------------------------------------------------*/
 
 /**
- * @brief Initialize the UART.
+ * @brief Initialize the UART peripheral.
+ *
+ * Enables the transmitter on UART0.
  */
 void UART_init(void) { UART0_CTRL = 1; /* Transmit Enable */ }
 /*-----------------------------------------------------------*/

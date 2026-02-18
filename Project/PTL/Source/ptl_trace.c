@@ -405,3 +405,17 @@ void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName) {
   }
 }
 /*-----------------------------------------------------------*/
+
+/**
+ * @brief Malloc failed hook (FreeRTOS callback).
+ *
+ * Called when pvPortMalloc() returns NULL due to insufficient heap.
+ */
+void vApplicationMallocFailedHook(void) {
+  UART_printf("[FATAL] Malloc Failed!\n");
+
+  for (;;) {
+    /* Halt system on allocation failure */
+  }
+}
+/*-----------------------------------------------------------*/

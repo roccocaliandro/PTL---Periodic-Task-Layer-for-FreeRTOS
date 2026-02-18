@@ -182,11 +182,11 @@ run_single_test: cleanobj $(ELF)
 		sleep $(TEST_DURATION); \
 		kill $$PID > /dev/null 2>&1 || true
 	@if grep -q "\[PASS\]" qemu_test.log; then \
-		echo "   -> RESULT: PASSED ✅"; \
+		echo "   -> RESULT: PASSED"; \
 		echo "   -> Full Log:"; \
 		cat qemu_test.log; \
 	else \
-		echo "   -> RESULT: FAILED ❌"; \
+		echo "   -> RESULT: FAILED"; \
 		echo "   -> DEBUG OUTPUT (First 20 lines):"; \
 		head -n 20 qemu_test.log; \
 		exit 1; \
@@ -204,9 +204,9 @@ tests:
 		echo "[TESTING] $$(basename $$test)"; \
 		$(MAKE) --no-print-directory run_single_test ENTRY_POINT=$$test || exit 1; \
 	done
-	@echo "\n========================================"
-	@echo "   ✅ ALL TESTS PASSED SUCCESSFULLY      "
-	@echo "========================================"
+	@echo "\n====================================="
+	@echo "   ALL TESTS PASSED SUCCESSFULLY     "
+	@echo "====================================="
 
 # ------------------------------------------------------------------------------
 # 9. PYTHON CONFIGURATION TOOL

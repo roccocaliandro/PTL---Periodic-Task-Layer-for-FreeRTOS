@@ -61,7 +61,7 @@ void Burn_Calibrate(void);
  *
  * Uses the calibrated loop count to busy-wait.
  *
- * @param[in] millis Duration to burn in milliseconds.
+ * @param[in] lMillis Duration to burn in milliseconds.
  */
 void Burn(int32_t lMillis);
 
