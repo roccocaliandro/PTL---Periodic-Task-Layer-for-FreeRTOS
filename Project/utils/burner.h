@@ -63,7 +63,7 @@ void Burn_Calibrate(void);
  *
  * @param[in] millis Duration to burn in milliseconds.
  */
-void Burn(int millis);
+void Burn(int32_t lMillis);
 
 #ifdef __cplusplus
 }

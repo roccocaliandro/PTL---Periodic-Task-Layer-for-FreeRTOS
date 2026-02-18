@@ -95,10 +95,10 @@ void Burn_Calibrate(void) {
 /**
  * @brief Burn CPU cycles for approximately N milliseconds.
  *
- * @param[in] iMillis Duration to burn.
+ * @param[in] lMillis Duration to burn in milliseconds.
  */
-void Burn(int iMillis) {
-  volatile uint32_t ulTotalLoops = ulLoopsPerMs * iMillis;
+void Burn(int32_t lMillis) {
+  volatile uint32_t ulTotalLoops = ulLoopsPerMs * lMillis;
   volatile uint32_t i;
 
   for (i = 0; i < ulTotalLoops; i++) {
