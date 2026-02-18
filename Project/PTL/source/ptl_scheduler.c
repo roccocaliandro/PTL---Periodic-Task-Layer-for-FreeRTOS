@@ -151,7 +151,7 @@ static void prvPTL_SupervisorTask(void* pvParameters)
     TickType_t xSystemStartTime = xLastWakeTime;
     for (UBaseType_t i = 0; i < uxTaskCount; i++)
         {
-        pxTaskList[i].xNextReleaseTime = xSystemStartTime + pxTaskList[i].xConfig.xPhase;
+        pxTaskList[i].xNextReleaseTime = xSystemStartTime;
         }
 
     snprintf( pcDebugBuf, sizeof(pcDebugBuf), 
