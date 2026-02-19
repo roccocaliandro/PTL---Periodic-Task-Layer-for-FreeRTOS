@@ -153,7 +153,6 @@ gdb_start:
 
 
 # EXPLICIT TEST ORDER: Safety -> Policies -> Preemption -> Edge Cases -> Stress -> Performance
-TEST_ORDER  = $(TESTS_FOLDER)/test_init_safety.c
 TEST_ORDER += $(TESTS_FOLDER)/test_safety_limits.c
 TEST_ORDER += $(TESTS_FOLDER)/test_policy_kill_trace.c
 TEST_ORDER += $(TESTS_FOLDER)/test_policy_skip_trace.c

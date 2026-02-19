@@ -30,7 +30,8 @@
  * @brief Extended safety checks for PTL initialization.
  * @author Member 4 (Davide) Group 38
  *
- * Tests boundary conditions including invalid function pointers.
+ * Verifies that PTL_Init() correctly rejects invalid configurations
+ * such as NULL pointers or zero tasks.
  */
 
 #include "ptl.h"
