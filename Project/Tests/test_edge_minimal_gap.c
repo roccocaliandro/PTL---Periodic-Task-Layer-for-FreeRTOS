@@ -41,7 +41,7 @@
 
 static void vJob_Tight(void *pvParameters) {
   (void)pvParameters;
-  Burn(8); /* 8ms work, 2ms slack for 10ms period */
+  Burn(10); /* 10ms work in 10ms period = 100% load */
 }
 
 static void vJob_Check(void *pvParameters) {

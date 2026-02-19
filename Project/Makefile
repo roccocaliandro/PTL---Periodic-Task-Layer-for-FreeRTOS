@@ -216,6 +216,7 @@ run_single_test:
 	@$(MAKE) -s cleanobj > /dev/null 2>&1
 	@rm -f $(ELF) > /dev/null 2>&1
 	@rm -f $(MAP) > /dev/null 2>&1
+	@rm -d -q $(OUTPUT_DIR) > /dev/null 2>&1 || true
 
 
 # "tests" - The Master Test Runner
@@ -236,6 +237,7 @@ tests:
 	@$(MAKE) -s cleanobj > /dev/null 2>&1
 	@rm -f $(ELF) > /dev/null 2>&1
 	@rm -f $(MAP) > /dev/null 2>&1
+	@rm -d -q $(OUTPUT_DIR) > /dev/null 2>&1 || true
 
 
 # 9. PYTHON CONFIGURATION TOOL

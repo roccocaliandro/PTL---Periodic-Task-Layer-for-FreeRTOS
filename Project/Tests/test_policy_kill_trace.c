@@ -42,7 +42,7 @@
 
 static void vJob_Victim(void *pvParameters) {
   (void)pvParameters;
-  UART_printf("[VICTIM] Starting long job...\n");
+
 
   /* Period is 100ms. Run for 150ms to force KILL.
    * Note: Supervisor kills at 100ms. */
@@ -61,6 +61,7 @@ static void vJob_Check(void *pvParameters) {
 
   UART_printf("\n=== TEST: KILL POLICY VALIDATION ===\n");
   PTL_PrintTrace();
+  PTL_PrintStatistics();
 
   /* The trace system must have recorded an OVERRUN_KILL event */
   if (xStats.ulOverrunCount > 0) {
@@ -68,6 +69,7 @@ static void vJob_Check(void *pvParameters) {
   } else {
     UART_printf("[FAIL] Overrun not detected in trace stats.\n");
   }
+
 
   for (;;) {
     /* Trap */
@@ -78,7 +80,7 @@ static PTL_TaskConfig_t xTaskConfig[] = {
     {"Victim", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Victim, NULL, PTL_POLICY_KILL},
     {"Check", pdMS_TO_TICKS(500), pdMS_TO_TICKS(500), 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
 
-static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_KILL, pdTRUE, 2};
+static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_CATCH_UP, pdTRUE, 2};
 
 int main(void) {
   UART_init();

@@ -45,8 +45,8 @@ static volatile int iJobsCompleted = 0;
 static void vJob_Stress_Worker(void *pvParameters) {
   (void)pvParameters;
 
-  /* 40ms work in 100ms period = 40% load per task */
-  Burn(40);
+  /* 60ms work in 100ms period = 60% load per task */
+  Burn(60);
 
   iJobsCompleted++;
 
@@ -55,14 +55,13 @@ static void vJob_Stress_Worker(void *pvParameters) {
     PTL_TraceStats_t xStats;
     char pcBuffer[128];
 
-    UART_printf("\n=== PRODUCTION TEST: TRACE-BASED VALIDATION ===\n");
 
     vTaskSuspendAll();
 
     PTL_GetTraceStatistics(&xStats);
 
     /* Overhead Calculation logic:
-     * User Work = 6 jobs * 40ms = 240ms.
+     * User Work = 6 jobs * 60ms = 360ms.
      * Active Time = Total Time - Idle Time.
      * System Overhead = Active Time - User Work.
      */
@@ -70,7 +69,7 @@ static void vJob_Stress_Worker(void *pvParameters) {
     uint32_t ulIdleTime = xStats.ulIdleTimeMs;
     uint32_t ulActiveTime =
         (ulTotalTime > ulIdleTime) ? (ulTotalTime - ulIdleTime) : 0;
-    uint32_t ulUserTime = 240;
+    uint32_t ulUserTime = 360;
 
     uint32_t ulSysOverhead = 0;
     if (ulActiveTime > ulUserTime) {
@@ -93,6 +92,9 @@ static void vJob_Stress_Worker(void *pvParameters) {
              (unsigned int)(ulOverheadPct % 100));
     UART_printf(pcBuffer);
 
+    PTL_PrintTrace();
+    PTL_PrintStatistics();
+
     /* Success check: Overhead must be <= 10.00% */
     if (ulOverheadPct <= 1000) /* 1000 = 10.00% */
     {
@@ -101,10 +103,7 @@ static void vJob_Stress_Worker(void *pvParameters) {
       UART_printf("[FAIL] Overhead exceeded 10%.\n");
     }
 
-    /* We rely on iJobsCompleted == 6 to confirm completions.
-       Trace buffer might have wrapped, so xStats.ulTotalCompletions is
-       unreliable. */
-    UART_printf("[PASS] Production check completed.\n");
+   
 
     for (;;) {
       /* Trap */
