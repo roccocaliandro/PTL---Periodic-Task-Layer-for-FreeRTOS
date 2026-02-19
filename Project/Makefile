@@ -137,11 +137,11 @@ clean:
 
 qemu_start:
 	qemu-system-arm -machine $(MACHINE) -cpu $(CPU) -kernel \
-		$(ELF) -monitor none -nographic -serial stdio
+		$(ELF) -monitor none -nographic -serial stdio -icount 1
 
 qemu_debug:
 	qemu-system-arm -machine $(MACHINE) -cpu $(CPU) -kernel \
-		$(ELF) -monitor none -nographic -serial stdio $(QEMU_FLAGS_DBG)
+		$(ELF) -monitor none -nographic -serial stdio -icount 1 $(QEMU_FLAGS_DBG)
 
 gdb_start:
 	arm-none-eabi-gdb -ex "target remote localhost:1234" $(ELF)
@@ -167,31 +167,56 @@ TEST_ORDER += $(TESTS_FOLDER)/test_load_on_trace.c
 # Duration to run each test before killing QEMU
 TEST_DURATION := 5
 
+# --- Configuration Flags ---
+# Usage: make tests SHOW=1 SHOW_ON_SCREEN=1
+SHOW ?= 0
+SHOW_ON_SCREEN ?= 0
+
 # "run_single_test"
-# 1. Compiles the specific test (ENTRY_POINT).
-# 2. Runs QEMU in background.
-# 3. Waits TEST_DURATION seconds.
-# 4. Kills QEMU and checks log for [PASS].
-run_single_test: cleanobj $(ELF)
-	@echo "   -> Compiling Test: $(notdir $(ENTRY_POINT))"
-	@echo "   -> Running QEMU ($(TEST_DURATION)s)..."
+run_single_test:
+	@# 1. Compile completely silently (hides all [CC] and linking outputs)
+	@$(MAKE) -s cleanobj $(ELF) > /dev/null 2>&1
+	
+	@# 2. Run QEMU in background (output to a temporary file)
 	@qemu-system-arm -machine $(MACHINE) -cpu $(CPU) \
-		-kernel $(ELF) -monitor none -nographic -serial stdio \
-		> qemu_test.log 2>&1 & \
+		-kernel $(ELF) -monitor none -nographic -serial stdio -icount 1 \
+		> .temp_qemu.log 2>&1 & \
 		PID=$$!; \
 		sleep $(TEST_DURATION); \
 		kill $$PID > /dev/null 2>&1 || true
-	@if grep -q "\[PASS\]" qemu_test.log; then \
-		echo "   -> RESULT: PASSED"; \
-		echo "   -> Full Log:"; \
-		cat qemu_test.log; \
+		
+	@# 3. Check for PASS/FAIL
+	@if grep -q "\[PASS\]" .temp_qemu.log; then \
+		echo "   -> RESULT: PASSED ✅"; \
 	else \
-		echo "   -> RESULT: FAILED"; \
+		echo "   -> RESULT: FAILED ❌"; \
 		echo "   -> DEBUG OUTPUT (First 20 lines):"; \
-		head -n 20 qemu_test.log; \
+		head -n 20 .temp_qemu.log; \
 		exit 1; \
 	fi
+	
+	@# 4. Handle Logging (File and Screen)
+	@echo "=== $$(basename $(ENTRY_POINT)) ===" >> qemu_test.log
+	@if [ "$(SHOW)" = "1" ]; then \
+		cat .temp_qemu.log >> qemu_test.log; \
+		if [ "$(SHOW_ON_SCREEN)" = "1" ]; then \
+			cat .temp_qemu.log; \
+		fi; \
+	else \
+		sed -n '/====== PTL STATISTICS ======/,/============================/p' .temp_qemu.log >> qemu_test.log; \
+		if [ "$(SHOW_ON_SCREEN)" = "1" ]; then \
+			sed -n '/====== PTL STATISTICS ======/,/============================/p' .temp_qemu.log; \
+		fi; \
+	fi
+	@echo "" >> qemu_test.log
+	
+	@# 5. Remove the temporary log for this run
+	@rm -f .temp_qemu.log
 
+	@# 6. Clean compilation files after single run
+	@$(MAKE) -s cleanobj > /dev/null 2>&1
+	@rm -f $(ELF) > /dev/null 2>&1
+	@rm -f $(MAP) > /dev/null 2>&1
 
 
 # "tests" - The Master Test Runner
@@ -199,16 +224,21 @@ tests:
 	@echo "\n========================================"
 	@echo "   STARTING AUTOMATED REGRESSION SUITE   "
 	@echo "========================================"
+	@rm -f qemu_test.log  # Clear the master log file at the start
 	@for test in $(TEST_ORDER); do \
 		echo "\n----------------------------------------"; \
 		echo "[TESTING] $$(basename $$test)"; \
-		$(MAKE) --no-print-directory run_single_test ENTRY_POINT=$$test || exit 1; \
+		$(MAKE) -s --no-print-directory run_single_test ENTRY_POINT=$$test || exit 1; \
 	done
 	@echo "\n====================================="
 	@echo "   ALL TESTS PASSED SUCCESSFULLY     "
 	@echo "====================================="
+	@# Clean everything up after successful execution
+	@$(MAKE) -s cleanobj > /dev/null 2>&1
+	@rm -f $(ELF) > /dev/null 2>&1
+	@rm -f $(MAP) > /dev/null 2>&1
 
-# ------------------------------------------------------------------------------
+
 # 9. PYTHON CONFIGURATION TOOL
 # ------------------------------------------------------------------------------
 

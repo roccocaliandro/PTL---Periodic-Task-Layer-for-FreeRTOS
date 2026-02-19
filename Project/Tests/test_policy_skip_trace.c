@@ -34,19 +34,13 @@
 #include "ptl.h"
 #include "ptl_trace.h"
 #include "uart.h"
+#include "burner.h"
 
-static void vBusyWaitTicks(TickType_t xTicksToWait) {
-  TickType_t xStart = xTaskGetTickCount();
-  TickType_t xEnd = xStart + xTicksToWait;
-  while (xTaskGetTickCount() < xEnd) {
-    __asm volatile("nop");
-  }
-}
 
 static void vJob_Skipper(void *pvParameters) {
   (void)pvParameters;
-  UART_printf("[SKIPPER] Start (Wait 250ms, Period 100ms)\n");
-  vBusyWaitTicks(pdMS_TO_TICKS(250));
+  UART_printf("[SKIPPER] Start (Wait 150ms, Period 100ms)\n");
+  Burn(150);
 }
 
 static void vJob_Check(void *pvParameters) {
@@ -73,8 +67,8 @@ static void vJob_Check(void *pvParameters) {
 }
 
 static PTL_TaskConfig_t xTaskConfig[] = {
-    {"Skipper", 100, 100, 2, 512, vJob_Skipper, NULL, PTL_POLICY_SKIP},
-    {"Check", 600, 600, 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
+    {"Skipper", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Skipper, NULL, PTL_POLICY_SKIP},
+    {"Check", pdMS_TO_TICKS(600), pdMS_TO_TICKS(600), 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
 
 static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_SKIP, pdTRUE, 2};
 

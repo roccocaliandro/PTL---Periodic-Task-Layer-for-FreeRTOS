@@ -68,8 +68,8 @@ static void vJob_Check(void *pvParameters) {
 }
 
 static PTL_TaskConfig_t xTaskConfig[] = {
-    {"Tight", 10, 10, 2, 512, vJob_Tight, NULL, PTL_POLICY_CATCH_UP},
-    {"REF", 600, 600, 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
+    {"Tight", pdMS_TO_TICKS(10), pdMS_TO_TICKS(10), 2, 512, vJob_Tight, NULL, PTL_POLICY_CATCH_UP},
+    {"REF", pdMS_TO_TICKS(600), pdMS_TO_TICKS(600), 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
 
 int main(void) {
   PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_CATCH_UP, pdTRUE, 2};

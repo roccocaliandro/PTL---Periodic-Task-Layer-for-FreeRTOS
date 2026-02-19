@@ -34,6 +34,7 @@
 #include "ptl.h"
 #include "ptl_trace.h"
 #include "uart.h"
+#include "burner.h"
 
 /* Helper for robust busy waiting */
 static void vBusyWaitTicks(TickType_t xTicksToWait) {
@@ -61,7 +62,7 @@ static void vJob_LowPrio(void *pvParameters) {
   UART_printf("[LOW_PRIO] Started execution\n");
 
   /* Burn 50ms of CPU time */
-  vBusyWaitTicks(pdMS_TO_TICKS(50));
+  Burn(50);
 
   ulLowPrioEndCount++;
   UART_printf("[LOW_PRIO] Completed execution\n");
@@ -83,7 +84,7 @@ static void vJob_HighPrio(void *pvParameters) {
   }
 
   /* Burn 20ms of CPU time */
-  vBusyWaitTicks(pdMS_TO_TICKS(20));
+  Burn(20);
 
   ulHighPrioEndCount++;
   UART_printf("[HIGH_PRIO] Completed\n");
@@ -146,9 +147,9 @@ static void vJob_Referee(void *pvParameters) {
 static PTL_TaskConfig_t xTasks[] = {
     {"LowPrio", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 1, 512, vJob_LowPrio,
      NULL, PTL_POLICY_SKIP},
-    {"HighPrio", pdMS_TO_TICKS(150), pdMS_TO_TICKS(150), 3, 512, vJob_HighPrio,
+    {"HighPrio", pdMS_TO_TICKS(50), pdMS_TO_TICKS(50), 3, 512, vJob_HighPrio,
      NULL, PTL_POLICY_SKIP},
-    {"Referee", pdMS_TO_TICKS(500), pdMS_TO_TICKS(500), 4, 512, vJob_Referee,
+    {"Referee", pdMS_TO_TICKS(2000), pdMS_TO_TICKS(2000), 4, 512, vJob_Referee,
      NULL, PTL_POLICY_USE_GLOBAL}};
 
 static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_SKIP, pdTRUE, 3};

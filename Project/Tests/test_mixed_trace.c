@@ -36,28 +36,24 @@
 #include "ptl_trace.h"
 #include "uart.h"
 #include <stdio.h>
+#include "burner.h"
 
-static void vBusyWaitTicks(TickType_t xTicksToWait) {
-  TickType_t xStart = xTaskGetTickCount();
-  TickType_t xEnd = xStart + xTicksToWait;
-  while (xTaskGetTickCount() < xEnd) {
-    __asm volatile("nop");
-  }
-}
+
+
 
 static void vJob_Kill(void *pvParameters) {
   (void)pvParameters;
-  vBusyWaitTicks(pdMS_TO_TICKS(150)); /* Period 100: Should Kill */
+  Burn(100); /* Period 100: Should Kill */
 }
 
 static void vJob_Skip(void *pvParameters) {
   (void)pvParameters;
-  vBusyWaitTicks(pdMS_TO_TICKS(150)); /* Period 100: Should Skip */
+  Burn(100); /* Period 100: Should Skip */
 }
 
 static void vJob_Normal(void *pvParameters) {
   (void)pvParameters;
-  vBusyWaitTicks(pdMS_TO_TICKS(20)); /* Standard task */
+  Burn(20); /* Standard task */
 }
 
 static void vJob_Referee(void *pvParameters) {
@@ -92,10 +88,10 @@ static void vJob_Referee(void *pvParameters) {
 }
 
 static PTL_TaskConfig_t xTaskConfig[] = {
-    {"Killer", 100, 100, 2, 512, vJob_Kill, NULL, PTL_POLICY_KILL},
-    {"Skipper", 100, 100, 2, 512, vJob_Skip, NULL, PTL_POLICY_SKIP},
-    {"Normal", 100, 100, 2, 512, vJob_Normal, NULL, PTL_POLICY_SKIP},
-    {"REF", 800, 800, 4, 512, vJob_Referee, NULL, PTL_POLICY_USE_GLOBAL}};
+    {"Killer", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Kill, NULL, PTL_POLICY_KILL},
+    {"Skipper", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Skip, NULL, PTL_POLICY_SKIP},
+    {"Normal", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Normal, NULL, PTL_POLICY_SKIP},
+    {"REF", pdMS_TO_TICKS(800), pdMS_TO_TICKS(800), 4, 512, vJob_Referee, NULL, PTL_POLICY_USE_GLOBAL}};
 
 int main(void) {
   PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_SKIP, pdTRUE, 4};

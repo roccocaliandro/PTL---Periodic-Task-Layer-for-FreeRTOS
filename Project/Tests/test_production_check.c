@@ -113,8 +113,8 @@ static void vJob_Stress_Worker(void *pvParameters) {
 }
 
 static PTL_TaskConfig_t xTaskConfig[] = {
-    {"Worker_A", 100, 100, 2, 512, vJob_Stress_Worker, NULL, PTL_POLICY_SKIP},
-    {"Worker_B", 100, 100, 2, 512, vJob_Stress_Worker, NULL, PTL_POLICY_SKIP}};
+    {"Worker_A", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Stress_Worker, NULL, PTL_POLICY_SKIP},
+    {"Worker_B", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Stress_Worker, NULL, PTL_POLICY_SKIP}};
 
 static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_SKIP, pdTRUE, 2};
 

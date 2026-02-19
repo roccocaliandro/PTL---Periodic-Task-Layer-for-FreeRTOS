@@ -108,9 +108,9 @@ static void vJob_Check(void *pvParameters) {
 }
 
 static PTL_TaskConfig_t xTaskConfig[] = {
-    {"Fast1", 10, 10, 2, 512, vJob_HighFreq, NULL, PTL_POLICY_SKIP},
-    {"Fast2", 10, 10, 2, 512, vJob_HighFreq, NULL, PTL_POLICY_SKIP},
-    {"Check", 800, 800, 5, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
+    {"Fast1", pdMS_TO_TICKS(10), pdMS_TO_TICKS(10), 2, 512, vJob_HighFreq, NULL, PTL_POLICY_SKIP},
+    {"Fast2", pdMS_TO_TICKS(10), pdMS_TO_TICKS(10), 2, 512, vJob_HighFreq, NULL, PTL_POLICY_SKIP},
+    {"Check", pdMS_TO_TICKS(800), pdMS_TO_TICKS(800), 5, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
 
 static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_SKIP, pdTRUE, 5};
 

@@ -34,19 +34,12 @@
 #include "ptl.h"
 #include "ptl_trace.h"
 #include "uart.h"
-
-static void vBusyWaitTicks(TickType_t xTicksToWait) {
-  TickType_t xStart = xTaskGetTickCount();
-  TickType_t xEnd = xStart + xTicksToWait;
-  while (xTaskGetTickCount() < xEnd) {
-    __asm volatile("nop");
-  }
-}
+#include "burner.h"
 
 static void vJob_Fast(void *pvParameters) {
   (void)pvParameters;
-  UART_printf("[CATCHUP] Start (Wait 120ms, Period 100ms)\n");
-  vBusyWaitTicks(pdMS_TO_TICKS(120));
+  UART_printf("[CATCHUP] Start (Wait 150ms, Period 100ms)\n");
+  Burn(150);
 }
 
 static void vJob_Check(void *pvParameters) {
@@ -73,8 +66,8 @@ static void vJob_Check(void *pvParameters) {
 }
 
 static PTL_TaskConfig_t xTaskConfig[] = {
-    {"Fast", 100, 100, 2, 512, vJob_Fast, NULL, PTL_POLICY_CATCH_UP},
-    {"Check", 500, 500, 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
+    {"Fast", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Fast, NULL, PTL_POLICY_CATCH_UP},
+    {"Check", pdMS_TO_TICKS(500), pdMS_TO_TICKS(500), 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
 
 static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_CATCH_UP, pdTRUE, 2};
 

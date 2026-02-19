@@ -37,26 +37,17 @@
 #include "ptl.h"
 #include "ptl_trace.h"
 #include "uart.h"
+#include "burner.h"
 
-/* Helper for robust busy waiting */
-static void vBusyWaitTicks(TickType_t xTicksToWait) {
-  TickType_t xStart = xTaskGetTickCount();
-  TickType_t xEnd = xStart + xTicksToWait;
-
-  /* Loop until deadline reached, allowing preemption */
-  while (xTaskGetTickCount() < xEnd) {
-    __asm volatile("nop");
-  }
-}
 
 static void vJob_Victim(void *pvParameters) {
   (void)pvParameters;
   UART_printf("[VICTIM] Starting long job...\n");
 
-  /* Period is 100ms. Run for 200ms to force KILL.
+  /* Period is 100ms. Run for 150ms to force KILL.
    * Note: Supervisor kills at 100ms. */
-  vBusyWaitTicks(pdMS_TO_TICKS(200));
 
+  Burn(150);
   UART_printf("[FAIL] Victim was not killed!\n");
 }
 
@@ -84,8 +75,8 @@ static void vJob_Check(void *pvParameters) {
 }
 
 static PTL_TaskConfig_t xTaskConfig[] = {
-    {"Victim", 100, 100, 2, 512, vJob_Victim, NULL, PTL_POLICY_KILL},
-    {"Check", 500, 500, 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
+    {"Victim", pdMS_TO_TICKS(100), pdMS_TO_TICKS(100), 2, 512, vJob_Victim, NULL, PTL_POLICY_KILL},
+    {"Check", pdMS_TO_TICKS(500), pdMS_TO_TICKS(500), 3, 512, vJob_Check, NULL, PTL_POLICY_USE_GLOBAL}};
 
 static PTL_GlobalConfig_t xGlobalConfig = {PTL_POLICY_KILL, pdTRUE, 2};
 
