@@ -100,13 +100,16 @@ make tests
 This executes the automated regression suite:
 | Test                          | Description                                        |
 | ----------------------------- | -------------------------------------------------- |
-| `test_init_safety.c`          | Validates NULL/invalid config rejection            |
+| `test_safety_limits.c`        | Validates PTL_Init() rejects invalid configs       |
 | `test_policy_kill_trace.c`    | Verifies KILL policy terminates overrunning tasks  |
 | `test_policy_skip_trace.c`    | Verifies SKIP policy skips releases during overrun |
 | `test_policy_catchup_trace.c` | Verifies CATCH_UP marks missed and continues       |
 | `test_production_check.c`     | Stress test with CPU overhead validation           |
+| `test_mixed_trace.c`            | Mixed policies and task interactions               |
 | `test_load_on_trace.c`        | High-frequency tasks, trace buffer wrap test       |
 | `test_preemption.c`           | Validates priority-based preemption behavior       |
+| `test_edge_minimal_gap.c`       | Tasks with minimal gap between execution and next release |
+
 
 ### Running a Single Test
 
