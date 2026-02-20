@@ -36,14 +36,6 @@
 #include "uart.h"
 #include "burner.h"
 
-/* Helper for robust busy waiting */
-static void vBusyWaitTicks(TickType_t xTicksToWait) {
-  TickType_t xStart = xTaskGetTickCount();
-  TickType_t xEnd = xStart + xTicksToWait;
-  while (xTaskGetTickCount() < xEnd) {
-    __asm volatile("nop");
-  }
-}
 
 /* Flags to track execution order */
 static volatile uint32_t ulLowPrioStartCount = 0;
