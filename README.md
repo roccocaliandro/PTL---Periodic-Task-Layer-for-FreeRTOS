@@ -49,10 +49,10 @@ The design prioritizes **minimal kernel intrusion** for easy portability to diff
 ---
 
 ## Prerequisites
-- **ARM GCC Toolchain**: `arm-none-eabi-gcc` cross-compiler for Cortex-M bare-metal development.
-- **QEMU**: System emulator for Cortex-M3 (`qemu-system-arm`).
-- **Make**: Build automation tool.
-- **Python 3** (optional): Required for configuration generation scripts.
+- **ARM GCC toolchain**: `arm-none-eabi-gcc` cross-compiler for Cortex-M bare-metal development.
+- **QEMU**: system emulator for Cortex-M3 (`qemu-system-arm`).
+- **Make**: build automation tool.
+- **Python 3** (optional): required for configuration generation scripts.
 
 #### MacOS Installation
 ```bash
@@ -99,7 +99,6 @@ The default `main.c` demonstrates:
 make tests
 ```
 This executes the automated regression suite:
-<<<<<<< HEAD
 | Test                          | Description                                        |
 | ----------------------------- | -------------------------------------------------- |
 | `test_safety_limits.c`        | Validates PTL_Init() rejects invalid configs       |
@@ -112,19 +111,6 @@ This executes the automated regression suite:
 | `test_preemption.c`           | Validates priority-based preemption behavior       |
 | `test_edge_minimal_gap.c`       | Tasks with minimal gap between execution and next release |
 
-=======
-| Test                          | Description                                                                 |
-| :---------------------------- | :-------------------------------------------------------------------------- |
-| `test_safety_limits.c`        | Validates PTL initialization safety by rejecting NULL or invalid configs.    |
-| `test_policy_kill_trace.c`    | Verifies that the supervisor terminates tasks exceeding their period.       |
-| `test_policy_skip_trace.c`    | Confirms that overrun tasks skip subsequent releases to avoid backlog.      |
-| `test_policy_catchup_trace.c` | Validates that missed releases are marked and execution resumes correctly.  |
-| `test_mixed_trace.c`          | Stress tests interactions between multiple concurrent overrun policies.      |
-| `test_edge_minimal_gap.c`     | Evaluates timing jitter when task workload approaches 100% CPU utilization. |
-| `test_production_check.c`     | Quantifies system overhead to ensure it remains below the 10% threshold.    |
-| `test_load_on_trace.c`        | Stress tests circular trace buffer integrity with high-frequency events.    |
-| `test_preemption.c`           | Validates priority-based preemption and task execution order consistency.   |
->>>>>>> 126f5ec257b0a482e03dfcc717ca71eee20cbf05
 
 ### Running a Single Test
 
