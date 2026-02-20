@@ -49,18 +49,19 @@ The design prioritizes **minimal kernel intrusion** for easy portability to diff
 ---
 
 ## Prerequisites
-- **ARM GCC Toolchain**: `arm-none-eabi-gcc`
-- **QEMU**: For Cortex-M3 emulation (`qemu-system-arm`)
-- **Make**: Build automation
-- **Python 3** (optional): For configuration generator
+- **ARM GCC Toolchain**: `arm-none-eabi-gcc` cross-compiler for Cortex-M bare-metal development.
+- **QEMU**: System emulator for Cortex-M3 (`qemu-system-arm`).
+- **Make**: Build automation tool.
+- **Python 3** (optional): Required for configuration generation scripts.
 
-#### macOS Installation
+#### MacOS Installation
 ```bash
-brew install arm-none-eabi-gccqemu
+brew install arm-none-eabi-gcc qemu
 ```
 #### Ubuntu/Debian Installation
 ```bash
-sudo apt install gcc-arm-none-eabiqemu-system-arm
+sudo apt update
+sudo apt install gcc-arm-none-eabi qemu-system-arm
 ```
 ### Building
 ```bash
@@ -76,7 +77,7 @@ To run with GDB debugging enabled:
 # Terminal 1: Start QEMU with debug server
 make qemu_debug
 
-# Terminal 2: Connect GDB
+# Terminal 2: Connect GDB client
 make gdb_start
 ```
 
@@ -98,6 +99,7 @@ The default `main.c` demonstrates:
 make tests
 ```
 This executes the automated regression suite:
+<<<<<<< HEAD
 | Test                          | Description                                        |
 | ----------------------------- | -------------------------------------------------- |
 | `test_safety_limits.c`        | Validates PTL_Init() rejects invalid configs       |
@@ -135,6 +137,7 @@ make run_single_test ENTRY_POINT=Tests/test_policy_kill_trace.c
 ```
 group38/
 ├── README.md
+├── Documentation.pdf         # Technical explanation for each file
 ├── .gitignore                # Git ignore rules
 │
 ├── FreeRTOS/                 # FreeRTOS kernel
