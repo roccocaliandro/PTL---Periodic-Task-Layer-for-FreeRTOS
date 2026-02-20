@@ -210,8 +210,6 @@ static void prvPTL_SupervisorTask(void* pvParameters)
 
                         case PTL_POLICY_CATCH_UP:
                             pxTask->ulOverrunCatchUps++;
-                            pxTask->xDeadlineMissed = pdTRUE;
-                            pxTask->ulDeadlineMisses++;
 
                             taskENTER_CRITICAL();
                             pxTask->xIsActive = pdFALSE;

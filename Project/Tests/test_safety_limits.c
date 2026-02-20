@@ -48,6 +48,7 @@ int main(void) {
     UART_printf("[CHECK] Rejected NULL Config: OK\n");
   } else {
     UART_printf("[FAIL] Accepted NULL Config!\n");
+    return 1; /* Fail immediately if this critical check fails. */
   }
 
   /* TEST 2: Zero Task Count */
@@ -57,6 +58,7 @@ int main(void) {
     UART_printf("[CHECK] Rejected Zero Tasks: OK\n");
   } else {
     UART_printf("[FAIL] Accepted Zero Tasks!\n");
+    return 1; /* Fail immediately if this critical check fails. */
   }
 
   /* TEST 3: Invalid Task Pointer */
@@ -67,6 +69,7 @@ int main(void) {
     UART_printf("[CHECK] Rejected NULL Task Function: OK\n");
   } else {
     UART_printf("[FAIL] Accepted NULL Task Function!\n");
+    return 1; /* Fail immediately if this critical check fails. */
   }
 
   /* If all checks passed, print success string. */
